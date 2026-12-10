@@ -1,0 +1,924 @@
+-- ============================================================
+-- +1 Clone Evolution | Kryvex UI
+-- ============================================================
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local VirtualUser = game:GetService("VirtualUser")
+local HttpService = game:GetService("HttpService")
+local TeleportService = game:GetService("TeleportService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local LocalPlayer = Players.LocalPlayer
+local RS = game:GetService("ReplicatedStorage")
+
+-- Kryvex Library
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/jakeybeer/Kryvex/main/Kryvex.lua"))()
+
+local State = {
+    StageStatus = "Idle",
+    PlateStatus = "Idle",
+    ClickStatus = "Idle",
+    RebirthStatus = "Idle",
+    TrainStatus = "Idle",
+    CloneStatus = "Idle",
+    HatchStatus = "Idle",
+    PetStatus = "Idle",
+}
+
+local q8 = {
+    ready = false,
+    cloneRF = nil,
+    rebirthRF = nil,
+    petRF = nil,
+    eggs = nil,
+    padConfig = nil,
+    missing = {},
+}
+
+local MAX_STAGE = 25
+
+-- ============================================================
+-- Helpers
+-- ============================================================
+local function getAttr(name)
+    local ok, val = pcall(function() return LocalPlayer:GetAttribute(name) end)
+    return ok and val or nil
+end
+
+local function wins()
+    return tonumber(getAttr("PadWins")) or 0
+end
+
+local function formatNum(n)
+    n = tonumber(n) or 0
+    local units = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
+    local i = 1
+    while n >= 1000 and i < 12 do n = n / 1000; i += 1 end
+    if i == 1 then return string.format("%d", n) end
+    return string.format("%.2f%s", n, units[i])
+end
+
+local function getHRP()
+    local char = LocalPlayer.Character
+    return char and char:FindFirstChild("HumanoidRootPart")
+end
+
+local function getKnitRF(serviceName)
+    local packages = RS:FindFirstChild("Packages")
+    local knit = packages and packages:FindFirstChild("Knit")
+    local services = knit and knit:FindFirstChild("Services")
+    local svc = services and services:FindFirstChild(serviceName)
+    local rf = svc and svc:FindFirstChild("RF")
+    return rf
+end
+
+local function invokeRF(rf, method, ...)
+    if not rf then return false, nil end
+    local fn = rf:FindFirstChild(method)
+    if not fn or not fn:IsA("RemoteFunction") then return false, nil end
+    local args = table.pack(...)
+    local ok, res = pcall(function()
+        return fn:InvokeServer(table.unpack(args, 1, args.n))
+    end)
+    if not ok then return false, nil end
+    return true, res
+end
+
+local function requireModule(path)
+    if not path then return nil end
+    local ok, mod = pcall(require, path)
+    if ok and type(mod) == "table" then return mod end
+    return nil
+end
+
+local function fireTouch(part)
+    local hrp = getHRP()
+    if not hrp or not part then return false end
+    local ok = pcall(firetouchinterest, hrp, part, 0)
+    task.wait(0.06)
+    pcall(firetouchinterest, hrp, part, 1)
+    return ok
+end
+
+-- ============================================================
+-- Service Loader
+-- ============================================================
+local function loadServices()
+    q8.cloneRF = getKnitRF("CloneClickService")
+    q8.rebirthRF = getKnitRF("RebirthService")
+    q8.petRF = getKnitRF("PetService")
+
+    -- Eggs
+    local ok, eggs = invokeRF(q8.petRF, "GetEggs")
+    if ok and type(eggs) == "table" then
+        q8.eggs = {}
+        for k, v in pairs(eggs) do
+            if type(v) == "table" and v.Robux ~= true and v.Currency == "Wins" then
+                q8.eggs[k] = { Cost = tonumber(v.Cost) or 0, DisplayName = type(v.DisplayName) == "string" and v.DisplayName or k }
+            end
+        end
+        if next(q8.eggs) == nil then q8.eggs = nil end
+    end
+
+    -- Pad config
+    local shared = RS:FindFirstChild("Shared")
+    local padCfg = shared and shared:FindFirstChild("TargetPracticeConfig")
+    q8.padConfig = requireModule(padCfg)
+
+    local missing = {}
+    if not q8.cloneRF then table.insert(missing, "stages") end
+    if not q8.rebirthRF then table.insert(missing, "rebirth") end
+    if not q8.petRF then table.insert(missing, "pets") end
+    if not q8.padConfig then table.insert(missing, "punching bags") end
+    if not firetouchinterest then table.insert(missing, "touch pads") end
+    q8.missing = missing
+    q8.ready = true
+end
+
+-- ============================================================
+-- Feature: Auto Stage
+-- ============================================================
+local stageTarget = nil
+
+local function autoStage()
+    if not q8.cloneRF then State.StageStatus = "Stage service unavailable"; return end
+    local target = stageTarget
+    if type(target) ~= "number" then
+        local ok, cur = invokeRF(q8.cloneRF, "GetUnlockedZoneIndex")
+        if not ok or type(cur) ~= "number" then State.StageStatus = "Could not read stage progress"; return end
+        target = math.floor(cur)
+    end
+    if target > MAX_STAGE then
+        stageTarget = nil
+        State.StageStatus = "Every stage is cleared"
+        task.wait(3)
+        return
+    end
+    local stage = math.max(1, target)
+    local ok, res = invokeRF(q8.cloneRF, "CompleteStage", stage)
+    if not ok or type(res) ~= "table" then
+        stageTarget = nil
+        State.StageStatus = "Stage " .. stage .. " did not answer"
+        return
+    end
+    local nextIdx = tonumber(res.UnlockedZoneIndex)
+    if res.Success then
+        if res.AlreadyCompleted then
+            stageTarget = math.max(nextIdx or stage, stage) + 1
+            State.StageStatus = "Stage " .. stage .. " was already cleared"
+            return
+        end
+        stageTarget = nextIdx or (stage + 1)
+        State.StageStatus = string.format("Cleared stage %d for %s wins", stage, formatNum(res.Reward or 0))
+        return
+    end
+    stageTarget = nextIdx
+    State.StageStatus = "Stage " .. stage .. " is still locked"
+end
+
+-- ============================================================
+-- Feature: Auto Win Plate
+-- ============================================================
+local plateStage = 1
+local lastWins = nil
+
+local function findStagePlates(stage)
+    local stages = Workspace:FindFirstChild("Stages")
+    local st = stages and stages:FindFirstChild("Stage" .. tostring(stage))
+    local buttons = st and st:FindFirstChild("Buttons")
+    if not buttons then return nil end
+    local list = {}
+    for _, child in ipairs(buttons:GetChildren()) do
+        local tp = child:FindFirstChild("TouchPart")
+        if tp and tp:IsA("BasePart") and tp:GetAttribute("WinAmount") ~= nil
+            and not string.match(child.Name, "^%d+x") then
+            table.insert(list, tp)
+        end
+    end
+    if #list == 0 then return nil end
+    table.sort(list, function(a, b)
+        return (tonumber(a:GetAttribute("WinAmount")) or 0) < (tonumber(b:GetAttribute("WinAmount")) or 0)
+    end)
+    return list
+end
+
+local function autoPlate()
+    if not firetouchinterest then State.PlateStatus = "Your executor cannot fire touch pads"; return end
+    if not getHRP() then State.PlateStatus = "Waiting for your character"; return end
+    local stage = math.clamp(math.floor(tonumber(plateStage) or 1), 1, MAX_STAGE)
+    local ok, unlocked = invokeRF(q8.cloneRF, "GetUnlockedZoneIndex")
+    if ok and type(unlocked) == "number" and stage >= unlocked then
+        State.PlateStatus = "Beat stage " .. stage .. " first"
+        return
+    end
+    local plates = findStagePlates(stage)
+    if not plates then State.PlateStatus = "Stage " .. stage .. " has no win plates loaded"; return end
+    local before = lastWins or wins()
+    for _, part in ipairs(plates) do
+        if not plateRunning then return end
+        fireTouch(part)
+    end
+    task.wait(0.75)
+    local after = wins()
+    lastWins = after
+    local diff = after - before
+    if diff > 0 then
+        State.PlateStatus = string.format("Stage %d paid %s wins", stage, formatNum(diff))
+        return
+    end
+    State.PlateStatus = "Stage " .. stage .. " plates are already claimed"
+end
+
+-- ============================================================
+-- Feature: Auto Click
+-- ============================================================
+local function autoClick()
+    if not q8.cloneRF then State.ClickStatus = "Click service unavailable"; return end
+    local ok, res = invokeRF(q8.cloneRF, "Click")
+    if not ok then State.ClickStatus = "Click was rejected"; return end
+    if type(res) == "table" and tonumber(res.power) then
+        State.ClickStatus = "Power " .. formatNum(res.power)
+        return
+    end
+    State.ClickStatus = "Clicking"
+end
+
+-- ============================================================
+-- Feature: Auto Rebirth
+-- ============================================================
+local function autoRebirth()
+    if not q8.rebirthRF then State.RebirthStatus = "Rebirth service unavailable"; return end
+    local ok, info = invokeRF(q8.rebirthRF, "GetRebirthInfo")
+    if not ok or type(info) ~= "table" then State.RebirthStatus = "Could not read rebirth progress"; return end
+    if info.AtCap then State.RebirthStatus = "Rebirths are capped"; return end
+    if not info.CanRebirth then
+        State.RebirthStatus = string.format("Level %d of %d", tonumber(info.CurrentLevel) or 0, tonumber(info.LevelRequired) or 0)
+        return
+    end
+    local rok = invokeRF(q8.rebirthRF, "Rebirth")
+    if not rok then State.RebirthStatus = "Rebirth was rejected"; return end
+    stageTarget = nil
+    local ok2, info2 = invokeRF(q8.rebirthRF, "GetRebirthInfo")
+    local count = ok2 and type(info2) == "table" and tonumber(info2.RebirthCount)
+    State.RebirthStatus = count and ("Rebirth " .. count) or "Rebirthed"
+end
+
+-- ============================================================
+-- Feature: Auto Train
+-- ============================================================
+local trainBag = nil
+
+local function getPadList()
+    local list = {}
+    local cfg = q8.padConfig and q8.padConfig.Pads
+    if type(cfg) ~= "table" then return list end
+    for k, v in pairs(cfg) do
+        local idx = tonumber(k)
+        if idx and type(v) == "table" then
+            table.insert(list, {
+                index = idx,
+                multiplier = tonumber(v.Multiplier) or 1,
+                rebirths = tonumber(v.Rebirths),
+                robux = v.GamePass == true,
+            })
+        end
+    end
+    table.sort(list, function(a, b) return a.index < b.index end)
+    return list
+end
+
+local function getPadPos(idx)
+    local az = Workspace:FindFirstChild("AttackZone")
+    local tp = az and az:FindFirstChild("TargetPractice" .. tostring(idx))
+    if not tp then return nil end
+    local touch = tp:FindFirstChild("Touch")
+    if touch and touch:IsA("BasePart") then return touch.Position + Vector3.new(0, 4, 0) end
+    local ok, piv = pcall(function() return tp:GetPivot().Position end)
+    if ok and typeof(piv) == "Vector3" then return piv + Vector3.new(0, 4, 0) end
+    return nil
+end
+
+local function autoTrain()
+    if not q8.cloneRF then State.TrainStatus = "Training service unavailable"; return end
+    local ok, access = invokeRF(q8.cloneRF, "GetTargetPadAccess")
+    if not ok or type(access) ~= "table" then State.TrainStatus = "Could not read bag access"; return end
+    local idx = trainBag
+    local mult
+    if idx == nil then
+        local best, bestM
+        for _, v in ipairs(getPadList()) do
+            if access[v.index] == true and (not bestM or v.multiplier > bestM) then
+                best, bestM = v.index, v.multiplier
+            end
+        end
+        if not best then State.TrainStatus = "No punching bag is unlocked yet"; return end
+        idx, mult = best, bestM
+    else
+        if access[idx] ~= true then State.TrainStatus = string.format("Bag %d is locked", idx); return end
+        for _, v in ipairs(getPadList()) do if v.index == idx then mult = v.multiplier end end
+    end
+    local pos = getPadPos(idx)
+    if not pos then State.TrainStatus = string.format("Bag %d is not loaded", idx); return end
+    local hrp = getHRP()
+    if not hrp then State.TrainStatus = "Waiting for your character"; return end
+    if (hrp.Position - pos).Magnitude > 8 then
+        pcall(function() hrp.CFrame = CFrame.new(pos) end)
+        State.TrainStatus = string.format("Moving onto bag %d", idx)
+        task.wait(0.4)
+        hrp = getHRP()
+        if not hrp then return end
+    end
+    local ok2, res = invokeRF(q8.cloneRF, "TargetFarmClick", idx)
+    if not ok2 or type(res) ~= "table" then State.TrainStatus = "Training hit was rejected"; return end
+    if res.Success then
+        State.TrainStatus = string.format("Bag %d x%s for %s power", idx, tostring(mult or 1), formatNum(res.clickAmount or 0))
+        return
+    end
+    if res.Reason == "NotAtPad" then State.TrainStatus = string.format("Lining up on bag %d", idx); return end
+    if res.Reason == "NeedsRebirths" then State.TrainStatus = string.format("Bag %d needs more rebirths", idx); return end
+    State.TrainStatus = string.format("Bag %d refused: %s", idx, tostring(res.Reason or "unknown"))
+end
+
+-- ============================================================
+-- Feature: Auto Buy Clones
+-- ============================================================
+local function findTube(model)
+    for _, d in ipairs(model:GetDescendants()) do
+        if d:IsA("BasePart") and d.Name == "Tube" then return d end
+    end
+    return nil
+end
+
+local function autoBuyClones()
+    if not firetouchinterest then State.CloneStatus = "Your executor cannot fire touch pads"; return end
+    if not getHRP() then State.CloneStatus = "Waiting for your character"; return end
+    local map = Workspace:FindFirstChild("Map")
+    local spots = map and map:FindFirstChild("CloneSpots")
+    if not spots then State.CloneStatus = "Clone spots are not loaded"; return end
+    local owned = {}
+    local ownedStr = tostring(getAttr("OwnedCloneTypes") or "")
+    for k in string.gmatch(ownedStr, "[^,]+") do owned[k] = true end
+    local myWins = wins()
+    local affordable = {}
+    for _, child in ipairs(spots:GetChildren()) do
+        local attr = child:GetAttribute("CloneType")
+        local cost = tonumber(child:GetAttribute("WinCost"))
+        if type(attr) == "string" and cost and not owned[attr] and cost <= myWins then
+            local tube = findTube(child)
+            if tube then table.insert(affordable, { name = attr, cost = cost, tube = tube }) end
+        end
+    end
+    if #affordable == 0 then State.CloneStatus = "No affordable clone left to buy"; return end
+    table.sort(affordable, function(a, b) return a.cost < b.cost end)
+    local bought
+    for _, v in ipairs(affordable) do
+        if not cloneRunning then return end
+        if fireTouch(v.tube) then
+            task.wait(0.3)
+            bought = v.name
+        end
+    end
+    if bought then State.CloneStatus = "Bought " .. bought
+    else State.CloneStatus = "Clone purchase was rejected" end
+end
+
+-- ============================================================
+-- Feature: Auto Hatch
+-- ============================================================
+local hatchEgg = nil
+
+local function autoHatch()
+    if not q8.petRF then State.HatchStatus = "Pet service unavailable"; return end
+    if type(hatchEgg) ~= "string" or hatchEgg == "" then State.HatchStatus = "Pick an egg first"; return end
+    local cost = q8.eggs and q8.eggs[hatchEgg] and q8.eggs[hatchEgg].Cost
+    local myWins = wins()
+    if cost and myWins < cost then
+        State.HatchStatus = string.format("%s needs %s wins", hatchEgg, formatNum(cost))
+        return
+    end
+    local ok, res = invokeRF(q8.petRF, "OpenEgg", hatchEgg, 1)
+    if not ok or type(res) ~= "table" then State.HatchStatus = "Hatch was rejected"; return end
+    if res.Success then
+        local pet = type(res.Pets) == "table" and res.Pets[1]
+        local name = type(pet) == "table" and (pet.DisplayName or pet.ModelName or pet.Key)
+        State.HatchStatus = name and ("Hatched " .. tostring(name)) or ("Hatched a " .. hatchEgg .. " egg")
+        return
+    end
+    if res.Reason == "StorageFull" then State.HatchStatus = "Pet storage is full"; return end
+    State.HatchStatus = "Hatch failed: " .. tostring(res.Reason or "unknown")
+end
+
+-- ============================================================
+-- Feature: Auto Equip Best Pet
+-- ============================================================
+local function autoEquipPet()
+    if not q8.petRF then State.PetStatus = "Pet service unavailable"; return end
+    local ok, res = invokeRF(q8.petRF, "EquipBestPets")
+    if not ok or type(res) ~= "table" or not res.Success then State.PetStatus = "Equip was rejected"; return end
+    local n = type(res.EquippedPetIds) == "table" and #res.EquippedPetIds or 0
+    State.PetStatus = string.format("Equipped %d pet%s", n, n == 1 and "" or "s")
+end
+
+-- ============================================================
+-- Loop manager
+-- ============================================================
+local loops = {}
+
+local function makeLoop(name, interval, fn)
+    loops[name] = { interval = interval, fn = fn, running = false, gen = 0 }
+end
+
+local function startLoop(name)
+    local l = loops[name]
+    if not l or l.running then return end
+    l.running = true
+    l.gen = l.gen + 1
+    local gen = l.gen
+    task.spawn(function()
+        while l.running and l.gen == gen and not Library.Unloaded do
+            local ok, err = pcall(l.fn)
+            if not ok then warn("[Loop:" .. name .. "] " .. tostring(err)) end
+            if not l.running or l.gen ~= gen then break end
+            task.wait(l.interval)
+        end
+    end)
+end
+
+local function stopLoop(name)
+    local l = loops[name]
+    if not l then return end
+    l.running = false
+    l.gen = l.gen + 1
+end
+
+-- ============================================================
+-- UI
+-- ============================================================
+local Window = Library:CreateWindow({
+    Title = "Ouroboros | +1 Clone Evolution",
+    Footer = "Kryvex UI | v0.4",
+    Icon = 78539693571783,
+    NotifySide = "Right",
+})
+
+local Tabs = {
+    Info = Window:AddTab("Info", "info"),
+    Main = Window:AddTab("Main", "gamepad-2"),
+    Player = Window:AddTab("Player", "person-standing"),
+    Settings = Window:AddTab("Settings", "settings"),
+}
+
+-- ---------------- INFO ----------------
+local infoLeft = Tabs.Info:AddLeftGroupbox("User", "circle-user")
+infoLeft:AddLabel("User: " .. LocalPlayer.DisplayName .. " @" .. LocalPlayer.Name)
+infoLeft:AddLabel("UserId: " .. tostring(LocalPlayer.UserId))
+local executor = "Unknown"
+pcall(function()
+    if identifyexecutor then executor = identifyexecutor() end
+end)
+local missingStr = #q8.missing == 0 and "ready" or ("limited: " .. table.concat(q8.missing, ", "))
+infoLeft:AddLabel("Executor: " .. executor .. " (" .. missingStr .. ")")
+local sessionLabel = infoLeft:AddLabel("Session: 0s")
+local startClock = os.clock()
+infoLeft:AddButton({ Text = "Copy Username", Func = function()
+    if setclipboard then setclipboard(LocalPlayer.Name); Library:Notify("Copied username") end
+end })
+infoLeft:AddButton({ Text = "Copy Profile Link", Func = function()
+    if setclipboard then setclipboard("https://www.roblox.com/users/" .. LocalPlayer.UserId .. "/profile"); Library:Notify("Copied profile") end
+end })
+
+local infoRight = Tabs.Info:AddRightGroupbox("Session", "signal")
+infoRight:AddLabel("Game: +1 Clone Evolution")
+local playersLabel = infoRight:AddLabel("Players: 0/0")
+local pingLabel = infoRight:AddLabel("Ping: 0 ms")
+infoRight:AddButton({ Text = "Rejoin Place", Func = function()
+    TeleportService:Teleport(game.PlaceId, LocalPlayer)
+end })
+infoRight:AddButton({ Text = "Copy Job ID", Func = function()
+    if setclipboard then setclipboard(game.JobId); Library:Notify("Copied Job ID") end
+end })
+
+local socials = Tabs.Info:AddRightGroupbox("Socials", "link")
+socials:AddButton({ Text = "Discord", Func = function()
+    if setclipboard then setclipboard("https://discord.gg/synapsex"); Library:Notify("Copied Discord") end
+end })
+socials:AddButton({ Text = "Rscripts", Func = function()
+    if setclipboard then setclipboard("https://rscripts.net/@Ouroboros"); Library:Notify("Copied Rscripts") end
+end })
+
+task.spawn(function()
+    while not Library.Unloaded do
+        task.wait(1)
+        local secs = math.floor(os.clock() - startClock)
+        local t
+        if secs < 60 then t = secs .. "s"
+        elseif secs < 3600 then t = string.format("%dm %ds", secs // 60, secs % 60)
+        else t = string.format("%dh %dm", secs // 3600, secs % 3600 // 60) end
+        pcall(function() sessionLabel:SetText("Session: " .. t) end)
+        pcall(function() playersLabel:SetText("Players: " .. #Players:GetPlayers() .. "/" .. Players.MaxPlayers) end)
+        local ok, ping = pcall(function()
+            return math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
+        end)
+        pcall(function() pingLabel:SetText("Ping: " .. (ok and (ping .. " ms") or "n/a")) end)
+    end
+end)
+
+-- ---------------- MAIN ----------------
+local autoGroup = Tabs.Main:AddLeftGroupbox("Automation", "swords")
+local stageLabel = autoGroup:AddLabel("Stage: " .. State.StageStatus)
+autoGroup:AddToggle("AutoStage", {
+    Text = "Auto Farm Stage",
+    Default = false,
+    Tooltip = "Clears the next unlocked stage over and over.",
+    Callback = function(v)
+        if v then startLoop("stage") else stopLoop("stage") end
+    end,
+})
+
+local plateLabel = autoGroup:AddLabel("Plate: " .. State.PlateStatus)
+autoGroup:AddToggle("AutoPlate", {
+    Text = "Auto Win Plate",
+    Default = false,
+    Tooltip = "Claims the free win plate of the selected stage.",
+    Callback = function(v)
+        if v then startLoop("plate") else stopLoop("plate") end
+    end,
+})
+autoGroup:AddDropdown("PlateStage", {
+    Text = "Win Plate Stage",
+    Values = (function()
+        local t = {}
+        for i = 1, MAX_STAGE do t[#t+1] = "Stage " .. i end
+        return t
+    end)(),
+    Default = "Stage 1",
+    Multi = false,
+    AllowNull = false,
+    Callback = function(v)
+        plateStage = tonumber(string.match(v, "%d+")) or 1
+        lastWins = nil
+    end,
+})
+
+local clickLabel = autoGroup:AddLabel("Click: " .. State.ClickStatus)
+autoGroup:AddToggle("AutoClick", {
+    Text = "Auto Click",
+    Default = false,
+    Tooltip = "Sends clicks to the server to build power.",
+    Callback = function(v)
+        if v then startLoop("click") else stopLoop("click") end
+    end,
+})
+
+local rebirthLabel = autoGroup:AddLabel("Rebirth: " .. State.RebirthStatus)
+autoGroup:AddToggle("AutoRebirth", {
+    Text = "Auto Rebirth",
+    Default = false,
+    Tooltip = "Rebirths as soon as level requirement is met.",
+    Callback = function(v)
+        if v then startLoop("rebirth") else stopLoop("rebirth") end
+    end,
+})
+
+local trainGroup = Tabs.Main:AddRightGroupbox("Training & Pets", "sparkles")
+local trainLabel = trainGroup:AddLabel("Train: " .. State.TrainStatus)
+trainGroup:AddToggle("AutoTrain", {
+    Text = "Auto Train",
+    Default = false,
+    Tooltip = "Stands on a punching bag and hits it for multiplied power.",
+    Callback = function(v)
+        if v then startLoop("train") else stopLoop("train") end
+    end,
+})
+trainGroup:AddDropdown("TrainBag", {
+    Text = "Punching Bag",
+    Values = (function()
+        local t = { "Best Unlocked" }
+        for _, v in ipairs(getPadList()) do
+            local suffix = ""
+            if v.robux then suffix = " Robux"
+            elseif v.rebirths then suffix = string.format(" %d rebirth%s", v.rebirths, v.rebirths == 1 and "" or "s") end
+            t[#t+1] = string.format("Bag %d  x%s%s", v.index, tostring(v.multiplier), suffix)
+        end
+        return t
+    end)(),
+    Default = "Best Unlocked",
+    Multi = false,
+    AllowNull = false,
+    Callback = function(v)
+        if v == "Best Unlocked" then trainBag = nil
+        else trainBag = tonumber(string.match(v, "%d+")) end
+    end,
+})
+
+local cloneLabel = trainGroup:AddLabel("Clone: " .. State.CloneStatus)
+trainGroup:AddToggle("AutoBuyClones", {
+    Text = "Auto Buy Affordable Clones",
+    Default = false,
+    Tooltip = "Unlocks every clone tube you can afford, cheapest first.",
+    Callback = function(v)
+        if v then startLoop("clone") else stopLoop("clone") end
+    end,
+})
+
+local hatchLabel = trainGroup:AddLabel("Hatch: " .. State.HatchStatus)
+trainGroup:AddToggle("AutoHatch", {
+    Text = "Auto Hatch",
+    Default = false,
+    Tooltip = "Hatches the selected egg whenever you have the wins.",
+    Callback = function(v)
+        if v then startLoop("hatch") else stopLoop("hatch") end
+    end,
+})
+trainGroup:AddDropdown("HatchEgg", {
+    Text = "Egg to Hatch",
+    Values = (function()
+        local t = {}
+        if q8.eggs then
+            local sorted = {}
+            for k, v in pairs(q8.eggs) do table.insert(sorted, { k = k, cost = v.Cost }) end
+            table.sort(sorted, function(a, b) return a.cost < b.cost end)
+            for _, v in ipairs(sorted) do t[#t+1] = v.k end
+        end
+        return #t > 0 and t or { "None" }
+    end)(),
+    Default = (function()
+        if q8.eggs then for k in pairs(q8.eggs) do return k end end
+        return "None"
+    end)(),
+    Multi = false,
+    AllowNull = false,
+    Callback = function(v) if v ~= "None" then hatchEgg = v end end,
+})
+
+local petLabel = trainGroup:AddLabel("Pet: " .. State.PetStatus)
+trainGroup:AddToggle("AutoEquipPet", {
+    Text = "Auto Equip Best Pet",
+    Default = false,
+    Tooltip = "Keeps your strongest owned pets equipped.",
+    Callback = function(v)
+        if v then startLoop("pet") else stopLoop("pet") end
+    end,
+})
+
+-- Register loops
+makeLoop("stage", 0.4, autoStage)
+makeLoop("plate", 1.5, autoPlate)
+makeLoop("click", 0.1, autoClick)
+makeLoop("rebirth", 5, autoRebirth)
+makeLoop("train", 0.3, autoTrain)
+makeLoop("clone", 3, autoBuyClones)
+makeLoop("hatch", 1, autoHatch)
+makeLoop("pet", 10, autoEquipPet)
+
+-- Status updater
+task.spawn(function()
+    while not Library.Unloaded do
+        task.wait(0.4)
+        pcall(function()
+            stageLabel:SetText("Stage: " .. State.StageStatus)
+            plateLabel:SetText("Plate: " .. State.PlateStatus)
+            clickLabel:SetText("Click: " .. State.ClickStatus)
+            rebirthLabel:SetText("Rebirth: " .. State.RebirthStatus)
+            trainLabel:SetText("Train: " .. State.TrainStatus)
+            cloneLabel:SetText("Clone: " .. State.CloneStatus)
+            hatchLabel:SetText("Hatch: " .. State.HatchStatus)
+            petLabel:SetText("Pet: " .. State.PetStatus)
+        end)
+    end
+end)
+
+-- ---------------- PLAYER ----------------
+local moveGroup = Tabs.Player:AddLeftGroupbox("Movement", "footprints")
+moveGroup:AddToggle("WalkSpeedEnabled", { Text = "WalkSpeed", Default = false })
+moveGroup:AddSlider("WalkSpeed", { Text = "WalkSpeed Amount", Default = 32, Min = 16, Max = 250, Rounding = 0 })
+moveGroup:AddToggle("InfJump", { Text = "Infinite Jump", Default = false })
+moveGroup:AddToggle("NoClip", { Text = "NoClip", Default = false })
+moveGroup:AddToggle("InstantPrompt", { Text = "Instant ProximityPrompt", Default = false })
+
+local flyGroup = Tabs.Player:AddRightGroupbox("Fly", "feather")
+flyGroup:AddToggle("Fly", { Text = "Fly", Default = false })
+flyGroup:AddSlider("FlySpeed", { Text = "Fly Speed", Default = 60, Min = 10, Max = 400, Rounding = 0 })
+
+local savedSpeed, savedPlatform, savedCollide, savedPrompts = {}, {}, {}, {}
+
+UserInputService.JumpRequest:Connect(function()
+    if Library.Unloaded then return end
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if Library.Toggles.InfJump.Value and hum then
+        hum:ChangeState(Enum.HumanoidStateType.Jumping)
+    end
+end)
+
+RunService.Stepped:Connect(function()
+    if Library.Unloaded then return end
+    local char = LocalPlayer.Character
+    if Library.Toggles.NoClip.Value and char then
+        for _, v in ipairs(char:GetDescendants()) do
+            if v:IsA("BasePart") then
+                if savedCollide[v] == nil then savedCollide[v] = v.CanCollide end
+                v.CanCollide = false
+            end
+        end
+    end
+end)
+
+RunService.RenderStepped:Connect(function(dt)
+    if Library.Unloaded then return end
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    local cam = Workspace.CurrentCamera
+    if Library.Toggles.WalkSpeedEnabled.Value and hum then
+        if savedSpeed[hum] == nil then savedSpeed[hum] = hum.WalkSpeed end
+        hum.WalkSpeed = Library.Options.WalkSpeed.Value
+    end
+    if Library.Toggles.Fly.Value and hrp and hum and cam then
+        if savedPlatform[hum] == nil then savedPlatform[hum] = hum.PlatformStand end
+        hum.PlatformStand = true
+        local dir = Vector3.zero
+        if not UserInputService:GetFocusedTextBox() then
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += cam.CFrame.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= cam.CFrame.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= cam.CFrame.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += cam.CFrame.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0,1,0) end
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.new(0,1,0) end
+        end
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        if dir.Magnitude > 0 then
+            hrp.CFrame = hrp.CFrame + dir.Unit * Library.Options.FlySpeed.Value * dt
+        end
+    end
+end)
+
+Library.Toggles.WalkSpeedEnabled:OnChanged(function()
+    if not Library.Toggles.WalkSpeedEnabled.Value then
+        for hum, sp in pairs(savedSpeed) do
+            if hum.Parent then hum.WalkSpeed = sp end
+        end
+        table.clear(savedSpeed)
+    end
+end)
+Library.Toggles.NoClip:OnChanged(function()
+    if not Library.Toggles.NoClip.Value then
+        for part, c in pairs(savedCollide) do
+            if part.Parent then part.CanCollide = c end
+        end
+        table.clear(savedCollide)
+    end
+end)
+Library.Toggles.Fly:OnChanged(function()
+    if not Library.Toggles.Fly.Value then
+        for hum, p in pairs(savedPlatform) do
+            if hum.Parent then hum.PlatformStand = p end
+        end
+        table.clear(savedPlatform)
+    end
+end)
+
+local function applyPrompt(prompt)
+    if not prompt:IsA("ProximityPrompt") then return end
+    if savedPrompts[prompt] == nil then
+        savedPrompts[prompt] = { HoldDuration = prompt.HoldDuration, MaxActivationDistance = prompt.MaxActivationDistance, RequiresLineOfSight = prompt.RequiresLineOfSight }
+    end
+    prompt.HoldDuration = 0
+    prompt.MaxActivationDistance = 50
+    prompt.RequiresLineOfSight = false
+end
+
+Library.Toggles.InstantPrompt:OnChanged(function()
+    if Library.Toggles.InstantPrompt.Value then
+        for _, p in ipairs(Workspace:GetDescendants()) do pcall(applyPrompt, p) end
+    else
+        for p, d in pairs(savedPrompts) do
+            if p.Parent then
+                p.HoldDuration = d.HoldDuration
+                p.MaxActivationDistance = d.MaxActivationDistance
+                p.RequiresLineOfSight = d.RequiresLineOfSight
+            end
+        end
+        table.clear(savedPrompts)
+    end
+end)
+Workspace.DescendantAdded:Connect(function(d)
+    if Library.Toggles.InstantPrompt.Value then pcall(applyPrompt, d) end
+end)
+
+-- ---------------- SETTINGS ----------------
+local menuGroup = Tabs.Settings:AddLeftGroupbox("Menu", "logs")
+menuGroup:AddToggle("AntiAfk", { Text = "Anti-AFK", Default = true })
+local afkLabel = menuGroup:AddLabel("AFK triggers: 0")
+menuGroup:AddToggle("AntiPause", { Text = "No Gameplay Paused", Default = true })
+menuGroup:AddToggle("AutoReconnect", { Text = "Auto Reconnect on Kick", Default = false })
+menuGroup:AddToggle("Disable3D", {
+    Text = "Disable 3D Rendering",
+    Default = false,
+    Callback = function(v)
+        pcall(function() RunService:Set3dRenderingEnabled(not v) end)
+    end,
+})
+menuGroup:AddToggle("FpsBoost", { Text = "FPS Boost", Default = false })
+menuGroup:AddToggle("HideUiOnStart", { Text = "Hide UI On Start", Default = false })
+menuGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", { Default = "RightShift", NoUI = true, Text = "Menu keybind" })
+Library.ToggleKeybind = Library.Options.MenuKeybind
+
+local scriptGroup = Tabs.Settings:AddLeftGroupbox("Script", "terminal")
+scriptGroup:AddButton({ Text = "Unload Script", Func = function() Library:Unload() end })
+
+-- Anti-AFK
+local afkCount = 0
+LocalPlayer.Idled:Connect(function()
+    if Library.Unloaded then return end
+    if Library.Toggles.AntiAfk.Value then
+        pcall(function()
+            VirtualUser:CaptureController()
+            VirtualUser:ClickButton2(Vector2.new(0,0), Workspace.CurrentCamera.CFrame)
+        end)
+        afkCount += 1
+        pcall(function() afkLabel:SetText("AFK triggers: " .. afkCount) end)
+    end
+end)
+
+-- Anti pause
+local function setPause(enabled)
+    pcall(function() game:GetService("GuiService"):SetGameplayPausedNotificationEnabled(not enabled) end)
+    pcall(function() LocalPlayer.GameplayPaused = false end)
+end
+Library.Toggles.AntiPause:OnChanged(function()
+    setPause(Library.Toggles.AntiPause.Value)
+end)
+if Library.Toggles.AntiPause.Value then setPause(true) end
+
+-- FPS boost
+local savedQuality, savedShadows, savedFog
+Library.Toggles.FpsBoost:OnChanged(function(v)
+    if v then
+        if not savedQuality then
+            savedQuality = settings().Rendering.QualityLevel
+            savedShadows = Lighting.GlobalShadows
+            savedFog = Lighting.FogEnd
+        end
+        pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
+        Lighting.GlobalShadows = false
+        Lighting.FogEnd = 9e9
+        for _, d in ipairs(Workspace:GetDescendants()) do
+            if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Smoke") or d:IsA("Fire") or d:IsA("Sparkles") or d:IsA("Beam") or d:IsA("Explosion") then
+                pcall(function() d.Enabled = false end)
+            end
+        end
+    else
+        if savedQuality then
+            pcall(function() settings().Rendering.QualityLevel = savedQuality end)
+            Lighting.GlobalShadows = savedShadows
+            Lighting.FogEnd = savedFog
+        end
+    end
+end)
+Workspace.DescendantAdded:Connect(function(d)
+    if Library.Toggles.FpsBoost.Value then
+        if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Smoke") or d:IsA("Fire") or d:IsA("Sparkles") or d:IsA("Beam") or d:IsA("Explosion") then
+            pcall(function() d.Enabled = false end)
+        end
+    end
+end)
+
+-- Auto reconnect
+local reconnecting = false
+TeleportService.TeleportInitFailed:Connect(function(plr)
+    if plr == LocalPlayer and reconnecting then
+        reconnecting = false
+        task.delay(3, function()
+            if Library.Toggles.AutoReconnect.Value then
+                pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
+            end
+        end)
+    end
+end)
+task.spawn(function()
+    local gui = game:GetService("CoreGui"):WaitForChild("RobloxPromptGui", 30)
+    local overlay = gui and gui:WaitForChild("promptOverlay", 30)
+    if not overlay then return end
+    overlay.ChildAdded:Connect(function(child)
+        if child.Name == "ErrorPrompt" and Library.Toggles.AutoReconnect.Value and not reconnecting then
+            reconnecting = true
+            pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer) end)
+        end
+    end)
+end)
+
+-- ============================================================
+-- Init
+-- ============================================================
+task.spawn(function()
+    local ok, err = pcall(loadServices)
+    if not ok then warn("[Ouroboros] service load failed: " .. tostring(err)) end
+end)
+
+local clock = os.clock()
+while not q8.ready and os.clock() - clock < 15 do task.wait(0.1) end
+
+if Library.Toggles.HideUiOnStart.Value then Library:Toggle(false) end
+Library:Notify("Ouroboros loaded for +1 Clone Evolution")

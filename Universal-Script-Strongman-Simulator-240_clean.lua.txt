@@ -1,0 +1,170 @@
+local coreGui = game:GetService("CoreGui")
+local virtualInputManager = game:GetService("VirtualInputManager")
+local replicatedStorage = game:GetService("ReplicatedStorage")
+
+print("designed By Atwi")
+print("obf by atwi")
+
+if coreGui:FindFirstChild("AtwiScript") then
+  coreGui.ToraScript:Destroy()
+end
+
+local libraryAtwi = loadstring(game:HttpGet(
+  "https://raw.githubusercontent.com/SpdmXDev/luascripts/refs/heads/main/libraryAtwi", true
+))()
+
+local strongmanSimulatorWindow = libraryAtwi:CreateWindow("Strongman Simulator")
+strongmanSimulatorWindow:AddFolder("Last Zone Farm")
+
+strongmanSimulatorWindow:AddToggle({
+  text = "Strength Farm",
+  flag = "toggle",
+  state = false,
+  callback = function(p1)
+    _G.Strength = p1
+    print("Strength:", p1)
+
+    if p1 then
+      StrengthFarm()
+    end
+  end,
+})
+
+function StrengthFarm()
+  spawn(function()
+    game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(5385, 37, -2857)
+    _G.Strength = true
+
+    while _G.Strength do
+      wait()
+
+      pcall(function()
+        for key, value in pairs(workspace.Areas.Area29_Bank.DraggableItems:GetDescendants()) do
+          if string.find(value.Name, "Area29_Bank.Safe") then
+            for key2, value2 in pairs(value:GetDescendants()) do
+              if value2.Name == "InteractionPoint" then
+                game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(value2.Position) * CFrame.Angles(
+                  math.rad(-90), 0, 0
+                )
+
+                virtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+                wait(0)
+                virtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+                wait(0)
+                fireproximityprompt(value2.ProximityPrompt)
+                wait(0)
+              end
+            end
+          end
+        end
+
+        local humanoidRootPart = game.Players.LocalPlayer.Character.HumanoidRootPart
+
+        workspace.Areas.Area29_Bank.Goal.CFrame = humanoidRootPart.CFrame
+          * CFrame.new(0, 0, 100)
+
+        wait()
+        workspace.Areas.Area29_Bank.Goal.CFrame = humanoidRootPart.CFrame
+      end)
+    end
+  end)
+end
+
+strongmanSimulatorWindow:AddToggle({
+  text = "Workout x100",
+  flag = "toggle",
+  state = false,
+  callback = function(p2)
+    _G.Up = p2
+    print("Up:", p2)
+
+    if p2 then
+      _G.Up = true
+
+      while _G.Up do
+        wait()
+
+        pcall(function()
+          for key3, value3 in pairs(workspace.Areas.Area29_Bank.Gym:GetDescendants()) do
+            if value3:IsA("ProximityPrompt") then
+              game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(value3.Parent.Position)
+              value3.HoldDuration = 0
+              virtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+              wait(0)
+              virtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+              fireproximityprompt(value3, 1, true)
+            end
+          end
+
+          replicatedStorage.StrongMan_UpgradeStrength:InvokeServer(unpack({ 100, "Default" }))
+          wait()
+        end)
+      end
+    else
+      _G.Up = false
+      wait()
+      game.Players.LocalPlayer.Character.Humanoid.Jump = true
+    end
+  end,
+})
+
+strongmanSimulatorWindow:AddToggle({
+  text = "Auto Rebirth",
+  flag = "toggle",
+  state = false,
+  callback = function(p3)
+    _G.Rebirth = p3
+    print("Rebirth:", p3)
+
+    if p3 then
+      AutoRebirth()
+    end
+  end,
+})
+
+function AutoRebirth()
+  spawn(function()
+    _G.Rebirth = true
+
+    while _G.Rebirth do
+      wait()
+
+      pcall(function()
+        replicatedStorage.StrongMan_Rebirth:FireServer()
+        wait(5)
+      end)
+    end
+  end)
+end
+
+strongmanSimulatorWindow:AddToggle({
+  text = "Buy Bank Pets",
+  flag = "toggle",
+  state = false,
+  callback = function(p4)
+    _G.Buy = p4
+    print("Buy:", p4)
+
+    if p4 then
+      BuyBankPets()
+    end
+  end,
+})
+
+function BuyBankPets()
+  spawn(function()
+    _G.Buy = true
+
+    while _G.Buy do
+      wait()
+
+      pcall(function()
+        replicatedStorage.TGSPetShopRoll:InvokeServer("28Bank")
+        wait(1)
+      end)
+    end
+  end)
+end
+
+strongmanSimulatorWindow:AddLabel({ text = "scriptblox: atwiDEVLOPER" })
+libraryAtwi:Init()

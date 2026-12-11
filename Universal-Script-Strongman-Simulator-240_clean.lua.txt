@@ -2,10 +2,10 @@ local coreGui = game:GetService("CoreGui")
 local virtualInputManager = game:GetService("VirtualInputManager")
 local replicatedStorage = game:GetService("ReplicatedStorage")
 
-print("designed By Atwi")
-print("obf by atwi")
+print("designed By WozzyLaco")
+print("obf by WozzyLaco")
 
-if coreGui:FindFirstChild("AtwiScript") then
+if coreGui:FindFirstChild("WozzyScript") then
   coreGui.ToraScript:Destroy()
 end
 
@@ -13,7 +13,7 @@ local libraryAtwi = loadstring(game:HttpGet(
   "https://raw.githubusercontent.com/SpdmXDev/luascripts/refs/heads/main/libraryAtwi", true
 ))()
 
-local strongmanSimulatorWindow = libraryAtwi:CreateWindow("Strongman Simulator")
+local strongmanSimulatorWindow = libraryAtwi:CreateWindow("Kryvex Hub")
 strongmanSimulatorWindow:AddFolder("Last Zone Farm")
 
 strongmanSimulatorWindow:AddToggle({
@@ -166,5 +166,5 @@ function BuyBankPets()
   end)
 end
 
-strongmanSimulatorWindow:AddLabel({ text = "scriptblox: atwiDEVLOPER" })
+strongmanSimulatorWindow:AddLabel({ text = "Discord = https://discord.gg/Z9reQuAsm" })
 libraryAtwi:Init()

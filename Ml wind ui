@@ -1,0 +1,1796 @@
+--[[
+    Kryvex Public | Muscle Legends
+    Fully converted to WindUI + Boss fix
+]]
+
+local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local CollectionService = game:GetService("CollectionService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local displayName = LocalPlayer.DisplayName
+local replicatedStorage = ReplicatedStorage
+
+local Window = WindUI:CreateWindow({
+    Title = "Kryvex Public | Muscle Legends || HI - " .. displayName,
+    Author = "WozzyLaco",
+    Folder = "KryvexPublic",
+    Icon = "dumbbell",
+    Size = UDim2.fromOffset(540, 440),
+    MinSize = Vector2.new(435, 350),
+    Transparent = true,
+    Theme = "Dark",
+    Resizable = true,
+    SideBarWidth = 175,
+})
+
+-- =====================================================
+-- FARM TAB
+-- =====================================================
+local AutoFarm = Window:Tab({ Title = "Farm", Icon = "swords" })
+
+AutoFarm:Paragraph({ Title = "Tools Farm", Desc = "Equip any tool and farm" })
+
+local repsPerTick = 1
+AutoFarm:Input({
+    Title = "🚀 Thread Speed",
+    Placeholder = "Default: 1",
+    Callback = function(value)
+        local num = tonumber(value)
+        repsPerTick = (num and num > 0) and math.floor(num) or 1
+    end,
+})
+
+_G.repToggle = false
+AutoFarm:Toggle({
+    Title = "💪 Auto Farm (Equip Any tool)",
+    Value = false,
+    Callback = function(state)
+        _G.repToggle = state
+        task.spawn(function()
+            while _G.repToggle do
+                local event = LocalPlayer:FindFirstChild("muscleEvent")
+                if event then
+                    for i = 1, repsPerTick do
+                        if not _G.repToggle then break end
+                        event:FireServer("rep")
+                    end
+                end
+                task.wait(0.01)
+            end
+        end)
+    end,
+})
+
+local function manageTool(toolName)
+    task.spawn(function()
+        while _G[toolName.."On"] do
+            local character = LocalPlayer.Character
+            if character then
+                local tool = LocalPlayer.Backpack:FindFirstChild(toolName) or character:FindFirstChild(toolName)
+                if tool then
+                    if tool.Parent ~= character then tool.Parent = character end
+                    local event = LocalPlayer:FindFirstChild("muscleEvent")
+                    if event then
+                        for i = 1, repsPerTick do
+                            if not _G[toolName.."On"] then break end
+                            event:FireServer("rep")
+                        end
+                    else
+                        tool:Activate()
+                    end
+                end
+            end
+            task.wait(0.01)
+        end
+    end)
+end
+
+AutoFarm:Toggle({ Title = "🏋️ Weight", Value = false, Callback = function(bool) _G.WeightOn = bool if bool then manageTool("Weight") end end })
+AutoFarm:Toggle({ Title = "💪 Pushups", Value = false, Callback = function(bool) _G.PushupsOn = bool if bool then manageTool("Pushups") end end })
+AutoFarm:Toggle({ Title = "🤸 Handstands", Value = false, Callback = function(bool) _G.HandstandsOn = bool if bool then manageTool("Handstands") end end })
+AutoFarm:Toggle({ Title = "🧘 Situps", Value = false, Callback = function(bool) _G.SitupsOn = bool if bool then manageTool("Situps") end end })
+
+AutoFarm:Paragraph({ Title = "⚡ OP Tools", Desc = "Tool + Punch combo" })
+
+local function manageToolCombo(toolName)
+    task.spawn(function()
+        while _G[toolName.."On"] do
+            local character = LocalPlayer.Character
+            local hum = character and character:FindFirstChildOfClass("Humanoid")
+            if character and hum then
+                local punch = LocalPlayer.Backpack:FindFirstChild("Punch") or character:FindFirstChild("Punch")
+                local tool = LocalPlayer.Backpack:FindFirstChild(toolName) or character:FindFirstChild(toolName)
+                if punch then
+                    if punch.Parent ~= character then hum:EquipTool(punch) end
+                    if punch:FindFirstChild("attackTime") then punch.attackTime.Value = 0 end
+                    punch:Activate()
+                end
+                if tool then
+                    if tool.Parent ~= character then hum:EquipTool(tool) end
+                    local event = LocalPlayer:FindFirstChild("muscleEvent")
+                    if event then event:FireServer("rep") end
+                    tool:Activate()
+                end
+            end
+            task.wait(0.01)
+        end
+    end)
+end
+
+AutoFarm:Toggle({ Title = "🏋️ Weight + 🥊 Punch", Value = false, Callback = function(bool) _G.WeightOn = bool if bool then manageToolCombo("Weight") end end })
+AutoFarm:Toggle({ Title = "💪 Pushups + 🥊 Punch", Value = false, Callback = function(bool) _G.PushupsOn = bool if bool then manageToolCombo("Pushups") end end })
+AutoFarm:Toggle({ Title = "🤸 Handstand + 🥊 Punch", Value = false, Callback = function(bool) _G.HandstandOn = bool if bool then manageToolCombo("Handstand") end end })
+AutoFarm:Toggle({ Title = "🧘 Situps + 🥊 Punch", Value = false, Callback = function(bool) _G.SitupsOn = bool if bool then manageToolCombo("Situps") end end })
+
+AutoFarm:Paragraph({ Title = "💨 Treadmill Farm" })
+
+local Locations = {
+    {name = "🏭 Industrial +20 xp", pos = Vector3.new(-4989.90, 81.62, 5414.85)},
+    {name = "🌿 Jungle +8 xp", pos = Vector3.new(-8131.86, 25.77, 2818.17)},
+    {name = "🔱 Legends +7 xp", pos = Vector3.new(4365.82, 997.14, -3632.9)},
+    {name = "✨ Mythical +6 xp", pos = Vector3.new(2661.67, 19.41, 932.09)},
+    {name = "🏠 Spawn +5 xp", pos = Vector3.new(-230.43, 8.16, -102.18)},
+    {name = "👟 Tiny +1 xp", pos = Vector3.new(55.64, 5.16, 1947.60)}
+}
+
+local posLockConnection = nil
+local function lockAndSimulate(targetCFrame)
+    if posLockConnection then posLockConnection:Disconnect() end
+    posLockConnection = RunService.Heartbeat:Connect(function()
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            LocalPlayer.Character.HumanoidRootPart.CFrame = targetCFrame
+            VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.W, false, game)
+        end
+    end)
+end
+local function stopAll()
+    if posLockConnection then posLockConnection:Disconnect() posLockConnection = nil end
+    VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.W, false, game)
+end
+
+for _, loc in ipairs(Locations) do
+    AutoFarm:Toggle({
+        Title = loc.name,
+        Value = false,
+        Callback = function(bool)
+            if bool then
+                local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    hrp.CFrame = CFrame.new(loc.pos + Vector3.new(0, 3, 0))
+                    task.wait(0.3)
+                    lockAndSimulate(hrp.CFrame)
+                end
+            else
+                stopAll()
+            end
+        end,
+    })
+end
+
+AutoFarm:Paragraph({ Title = "💢 Brawl" })
+
+local autoBrawl, godModeToggleFarm, autoWinBrawl = false, false, false
+local parts = {}
+
+local function manageParts(state)
+    if state and #parts == 0 then
+        local partSize, totalDistance = 2048, 50000
+        local startPosition = Vector3.new(-2, -9.5, -2)
+        local numberOfParts = math.ceil(totalDistance / partSize)
+        for x = 0, numberOfParts - 1 do
+            for z = 0, numberOfParts - 1 do
+                local positions = {
+                    startPosition + Vector3.new(x * partSize, 0, z * partSize),
+                    startPosition + Vector3.new(-x * partSize, 0, z * partSize),
+                    startPosition + Vector3.new(-x * partSize, 0, -z * partSize),
+                    startPosition + Vector3.new(x * partSize, 0, -z * partSize)
+                }
+                for _, pos in ipairs(positions) do
+                    local p = Instance.new("Part")
+                    p.Size = Vector3.new(partSize, 1, partSize)
+                    p.Position = pos
+                    p.Anchored = true
+                    p.Transparency = 1
+                    p.CanCollide = true
+                    p.Parent = workspace
+                    table.insert(parts, p)
+                end
+            end
+        end
+    elseif not state then
+        for _, p in ipairs(parts) do p.CanCollide = false end
+    else
+        for _, p in ipairs(parts) do p.CanCollide = true end
+    end
+end
+
+AutoFarm:Toggle({
+    Title = "🏆 Auto Join Brawl",
+    Value = false,
+    Callback = function(state)
+        autoBrawl = state
+        task.spawn(function()
+            while autoBrawl do
+                ReplicatedStorage.rEvents.brawlEvent:FireServer("joinBrawl")
+                task.wait(5)
+            end
+        end)
+    end,
+})
+
+AutoFarm:Toggle({
+    Title = "🛡️ God Mode",
+    Value = false,
+    Callback = function(state)
+        godModeToggleFarm = state
+        manageParts(state)
+        if state then
+            task.spawn(function()
+                while godModeToggleFarm do
+                    ReplicatedStorage.rEvents.brawlEvent:FireServer("joinBrawl")
+                    task.wait()
+                end
+            end)
+        end
+    end,
+})
+
+AutoFarm:Toggle({
+    Title = "⚔️ Auto Win Brawl",
+    Value = false,
+    Callback = function(state)
+        autoWinBrawl = state
+        if state then
+            task.spawn(function()
+                while autoWinBrawl do
+                    local char = LocalPlayer.Character
+                    if char then
+                        local punch = LocalPlayer.Backpack:FindFirstChild("Punch") or char:FindFirstChild("Punch")
+                        if punch then
+                            punch.Parent = char
+                            if punch:FindFirstChild("attackTime") then punch.attackTime.Value = 0 end
+                            punch:Activate()
+                        end
+                        local rHand = char:FindFirstChild("RightHand")
+                        local lHand = char:FindFirstChild("LeftHand")
+                        if rHand and lHand then
+                            for _, target in ipairs(Players:GetPlayers()) do
+                                if target ~= LocalPlayer and target.Character then
+                                    local root = target.Character:FindFirstChild("HumanoidRootPart")
+                                    if root then
+                                        pcall(function()
+                                            firetouchinterest(rHand, root, 1)
+                                            firetouchinterest(lHand, root, 1)
+                                            firetouchinterest(rHand, root, 0)
+                                            firetouchinterest(lHand, root, 0)
+                                        end)
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    task.wait()
+                end
+            end)
+        end
+    end,
+})
+
+AutoFarm:Paragraph({ Title = "🏋️ GYM FARM" })
+
+local function pressEKey()
+    VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+    task.wait(0.05)
+    VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+end
+
+local function createGymFarm(tab, name, cf, eventName)
+    local active = false
+    tab:Toggle({
+        Title = name,
+        Value = false,
+        Callback = function(bool)
+            active = bool
+            if bool then
+                task.spawn(function()
+                    while active do
+                        local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                        if root then
+                            if (root.Position - cf.Position).Magnitude > 5 then
+                                root.CFrame = cf
+                                task.wait(0.3)
+                                pressEKey()
+                            end
+                            local event = LocalPlayer:FindFirstChild("muscleEvent")
+                            if event then event:FireServer(eventName) end
+                        end
+                        task.wait(0.05)
+                    end
+                end)
+            end
+        end,
+    })
+end
+
+AutoFarm:Section({ Title = "⚙️ Industrial Gym" })
+createGymFarm(AutoFarm, "⚙️ Industrial Bar Lift", CFrame.new(-5492.24, 81.82, 4644.04), "rep")
+createGymFarm(AutoFarm, "🏋️ Industrial Bench", CFrame.new(-5014.39, 111.46, 4462.90), "rep")
+createGymFarm(AutoFarm, "🦵 Industrial Squat", CFrame.new(-5216.36, 90.17, 5420.08), "rep")
+createGymFarm(AutoFarm, "💢 Industrial Boulder", CFrame.new(-5452.94, 84.47, 5232.03), "rep")
+
+AutoFarm:Section({ Title = "🌴 Jungle Gym" })
+createGymFarm(AutoFarm, "🏋️ Jungle Lift", CFrame.new(-8652.85, 45.22, 2088.99), "rep")
+createGymFarm(AutoFarm, "💪 Jungle Bench", CFrame.new(-8173.23, 83.82, 1907.40), "rep")
+createGymFarm(AutoFarm, "🦵 Jungle Squat", CFrame.new(-8377.55, 48.71, 2864.90), "rep")
+createGymFarm(AutoFarm, "🗿 Jungle Boulder", CFrame.new(-8614.81, 51.90, 2677.37), "rep")
+
+AutoFarm:Section({ Title = "👑 Muscle King" })
+createGymFarm(AutoFarm, "🏋️ MK Lift", CFrame.new(-8774.03, 52.15, -5664.10), "rep")
+createGymFarm(AutoFarm, "💪 MK Bench", CFrame.new(-8589.43, 58.00, -6044.57), "rep")
+createGymFarm(AutoFarm, "🦵 MK Squat", CFrame.new(-8759.62, 46.50, -6041.16), "rep")
+createGymFarm(AutoFarm, "🗿 MK Boulder", CFrame.new(-8942.97, 60.71, -5692.74), "rep")
+
+AutoFarm:Section({ Title = "🌟 Legends Gym" })
+createGymFarm(AutoFarm, "🏋️ Legends Lift", CFrame.new(4532.02, 1025.80, -4002.15), "rep")
+createGymFarm(AutoFarm, "💪 Legends Bench", CFrame.new(4109.20, 1035.67, -3802.88), "rep")
+createGymFarm(AutoFarm, "🦵 Legends Squat", CFrame.new(4438.74, 1021.38, -4058.46), "rep")
+createGymFarm(AutoFarm, "🗿 Legends Boulder", CFrame.new(4188.75, 1019.85, -3905.19), "rep")
+
+AutoFarm:Section({ Title = "🔮 Mythical Gym" })
+createGymFarm(AutoFarm, "🏋️ Mythical Lift", CFrame.new(2486.75, 31.91, 847.89), "rep")
+createGymFarm(AutoFarm, "💪 Mythical Bench", CFrame.new(2370.74, 57.09, 1243.37), "rep")
+createGymFarm(AutoFarm, "🗿 Mythical Boulder", CFrame.new(2667.31, 58.88, 1202.46), "rep")
+
+AutoFarm:Section({ Title = "❄️ Frost Gym" })
+createGymFarm(AutoFarm, "🏋️ Frost Lift", CFrame.new(-2917.62, 42.60, -211.29), "rep")
+createGymFarm(AutoFarm, "💪 Frost Bench", CFrame.new(-3022.97, 41.31, -197.51), "rep")
+createGymFarm(AutoFarm, "🦵 Frost Squat", CFrame.new(-2720.66, 27.85, -590.72), "rep")
+
+-- =====================================================
+-- REBIRTHS TAB
+-- =====================================================
+local rebirths = Window:Tab({ Title = "Rebirths", Icon = "refresh-cw" })
+
+local targetRebirthValue = 10
+rebirths:Input({
+    Title = "🔢 Rebirth Target",
+    Placeholder = "10",
+    Callback = function(text)
+        local v = tonumber(text)
+        if v and v > 0 then
+            targetRebirthValue = v
+            WindUI:Notify({ Title = "Updated", Content = "Goal: " .. targetRebirthValue, Duration = 3 })
+        end
+    end,
+})
+
+local targetSwitch, infiniteSwitch
+targetSwitch = rebirths:Toggle({
+    Title = "🔄 Auto Rebirth Target",
+    Value = false,
+    Callback = function(bool)
+        _G.targetRebirthActive = bool
+        if bool then
+            if _G.infiniteRebirthActive and infiniteSwitch then infiniteSwitch:Set(false) end
+            task.spawn(function()
+                while _G.targetRebirthActive do
+                    local current = LocalPlayer.leaderstats.Rebirths.Value
+                    if current >= targetRebirthValue then
+                        targetSwitch:Set(false)
+                        WindUI:Notify({ Title = "Goal Reached", Content = tostring(targetRebirthValue) .. " rebirths", Duration = 5 })
+                        break
+                    end
+                    ReplicatedStorage.rEvents.rebirthRemote:InvokeServer("rebirthRequest")
+                    task.wait(0.1)
+                end
+            end)
+        end
+    end,
+})
+
+infiniteSwitch = rebirths:Toggle({
+    Title = "♾️ Auto Rebirth (Infinite)",
+    Value = false,
+    Callback = function(bool)
+        _G.infiniteRebirthActive = bool
+        if bool then
+            if _G.targetRebirthActive and targetSwitch then targetSwitch:Set(false) end
+            task.spawn(function()
+                while _G.infiniteRebirthActive do
+                    ReplicatedStorage.rEvents.rebirthRemote:InvokeServer("rebirthRequest")
+                    task.wait(0.1)
+                end
+            end)
+        end
+    end,
+})
+
+rebirths:Toggle({
+    Title = "Auto Size 1",
+    Value = false,
+    Callback = function(bool)
+        _G.autoSizeActive = bool
+        if bool then
+            task.spawn(function()
+                while _G.autoSizeActive do
+                    ReplicatedStorage.rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 1)
+                    task.wait()
+                end
+            end)
+        end
+    end,
+})
+
+rebirths:Toggle({
+    Title = "Auto Size 2",
+    Value = false,
+    Callback = function(bool)
+        _G.autoSizeActive2 = bool
+        if bool then
+            task.spawn(function()
+                while _G.autoSizeActive2 do
+                    ReplicatedStorage.rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 2)
+                    task.wait()
+                end
+            end)
+        end
+    end,
+})
+
+rebirths:Toggle({
+    Title = "👑 Auto TP Muscle King",
+    Value = false,
+    Callback = function(bool)
+        _G.teleportActive = bool
+        if bool then
+            task.spawn(function()
+                while _G.teleportActive do
+                    if LocalPlayer.Character then
+                        LocalPlayer.Character:MoveTo(Vector3.new(-8771, 85, -5830))
+                    end
+                    task.wait()
+                end
+            end)
+        end
+    end,
+})
+
+local blockedFrames = {"strengthFrame", "durabilityFrame", "agilityFrame", "evilKarmaFrame", "goodKarmaFrame"}
+rebirths:Toggle({
+    Title = "👁️‍🗨️ Hide All Frames",
+    Value = false,
+    Callback = function(bool)
+        if bool then
+            for _, name in ipairs(blockedFrames) do
+                local frame = replicatedStorage:FindFirstChild(name)
+                if frame and frame:IsA("GuiObject") then frame.Visible = false end
+            end
+            if not _G.frameMonitorConnection then
+                _G.frameMonitorConnection = replicatedStorage.ChildAdded:Connect(function(child)
+                    for _, name in ipairs(blockedFrames) do
+                        if child.Name == name and child:IsA("GuiObject") then child.Visible = false end
+                    end
+                end)
+            end
+        else
+            for _, name in ipairs(blockedFrames) do
+                local frame = replicatedStorage:FindFirstChild(name)
+                if frame and frame:IsA("GuiObject") then frame.Visible = true end
+            end
+            if _G.frameMonitorConnection then
+                _G.frameMonitorConnection:Disconnect()
+                _G.frameMonitorConnection = nil
+            end
+        end
+    end,
+})
+
+local selectedUltimate = nil
+local items = {"RepSpeed", "PetSlot", "ItemCapacity", "DailySpin", "ChestRewards", "QuestRewards", "MuscleMind", "JungleSwift", "InfernalHealth", "GalaxyGains", "DemonDamage", "GoldenRebirth"}
+rebirths:Dropdown({
+    Title = "📦 Select Ultimate",
+    Values = items,
+    Callback = function(choice) selectedUltimate = choice end,
+})
+
+rebirths:Toggle({
+    Title = "🔄 Auto Buy Selected",
+    Value = false,
+    Callback = function(state)
+        _G.autoBuyActive = state
+        if state then
+            task.spawn(function()
+                while _G.autoBuyActive do
+                    if selectedUltimate then
+                        pcall(function()
+                            ReplicatedStorage.rEvents.ultimatesRemote:InvokeServer("upgradeUltimate", selectedUltimate)
+                        end)
+                    end
+                    task.wait(0.5)
+                end
+            end)
+        end
+    end,
+})
+
+-- =====================================================
+-- KILL TAB
+-- =====================================================
+local Killer = Window:Tab({ Title = "Kill", Icon = "swords" })
+
+Killer:Paragraph({ Title = "🐲 Select Pet (Damage / Durability)" })
+
+Killer:Dropdown({
+    Title = "Select Pet",
+    Values = {"Wild Wizard", "Mighty Monster"},
+    Callback = function(text)
+        local petsFolder = LocalPlayer.petsFolder
+        for _, folder in pairs(petsFolder:GetChildren()) do
+            if folder:IsA("Folder") then
+                for _, pet in pairs(folder:GetChildren()) do
+                    ReplicatedStorage.rEvents.equipPetEvent:FireServer("unequipPet", pet)
+                end
+            end
+        end
+        task.wait(0.2)
+        local petsToEquip = {}
+        for _, pet in pairs(LocalPlayer.petsFolder.Unique:GetChildren()) do
+            if pet.Name == text then table.insert(petsToEquip, pet) end
+        end
+        for i = 1, math.min(#petsToEquip, 8) do
+            ReplicatedStorage.rEvents.equipPetEvent:FireServer("equipPet", petsToEquip[i])
+            task.wait(0.1)
+        end
+    end,
+})
+
+local autoGoodKarma, autoBadKarma, autoKill = false, false, false
+_G.whitelistedPlayers = _G.whitelistedPlayers or {}
+
+Killer:Toggle({
+    Title = "😇 Auto Good Karma",
+    Value = false,
+    Callback = function(bool)
+        autoGoodKarma = bool
+        task.spawn(function()
+            while autoGoodKarma do
+                local char = LocalPlayer.Character
+                local rh, lh = char and char:FindFirstChild("RightHand"), char and char:FindFirstChild("LeftHand")
+                if rh and lh then
+                    for _, t in ipairs(Players:GetPlayers()) do
+                        if t ~= LocalPlayer and t.Character then
+                            local ek, gk = t:FindFirstChild("evilKarma"), t:FindFirstChild("goodKarma")
+                            if ek and gk and ek.Value > gk.Value then
+                                local root = t.Character:FindFirstChild("HumanoidRootPart")
+                                if root then
+                                    firetouchinterest(rh, root, 1) firetouchinterest(lh, root, 1)
+                                    firetouchinterest(rh, root, 0) firetouchinterest(lh, root, 0)
+                                end
+                            end
+                        end
+                    end
+                end
+                task.wait(0.01)
+            end
+        end)
+    end,
+})
+
+Killer:Toggle({
+    Title = "😈 Auto Bad Karma",
+    Value = false,
+    Callback = function(bool)
+        autoBadKarma = bool
+        task.spawn(function()
+            while autoBadKarma do
+                local char = LocalPlayer.Character
+                local rh, lh = char and char:FindFirstChild("RightHand"), char and char:FindFirstChild("LeftHand")
+                if rh and lh then
+                    for _, t in ipairs(Players:GetPlayers()) do
+                        if t ~= LocalPlayer and t.Character then
+                            local ek, gk = t:FindFirstChild("evilKarma"), t:FindFirstChild("goodKarma")
+                            if ek and gk and gk.Value > ek.Value then
+                                local root = t.Character:FindFirstChild("HumanoidRootPart")
+                                if root then
+                                    firetouchinterest(rh, root, 1) firetouchinterest(lh, root, 1)
+                                    firetouchinterest(rh, root, 0) firetouchinterest(lh, root, 0)
+                                end
+                            end
+                        end
+                    end
+                end
+                task.wait(0.01)
+            end
+        end)
+    end,
+})
+
+Killer:Toggle({
+    Title = "👥 Auto Whitelist Friends",
+    Value = false,
+    Callback = function(state)
+        if state then
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and LocalPlayer:IsFriendsWith(p.UserId) then
+                    if not table.find(_G.whitelistedPlayers, p.Name) then
+                        table.insert(_G.whitelistedPlayers, p.Name)
+                    end
+                end
+            end
+        end
+    end,
+})
+
+Killer:Toggle({
+    Title = "🔪 Auto Kill",
+    Value = false,
+    Callback = function(bool)
+        autoKill = bool
+        task.spawn(function()
+            while autoKill do
+                local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+                local rh = char:FindFirstChild("RightHand")
+                local lh = char:FindFirstChild("LeftHand")
+                local punch = LocalPlayer.Backpack:FindFirstChild("Punch")
+                if punch and not char:FindFirstChild("Punch") then punch.Parent = char end
+                if rh and lh then
+                    for _, t in ipairs(Players:GetPlayers()) do
+                        if t ~= LocalPlayer and t.Character then
+                            local isWhite = false
+                            for _, n in ipairs(_G.whitelistedPlayers) do
+                                if n:lower() == t.Name:lower() then isWhite = true break end
+                            end
+                            if not isWhite then
+                                local root = t.Character:FindFirstChild("HumanoidRootPart")
+                                local hum = t.Character:FindFirstChild("Humanoid")
+                                if root and hum and hum.Health > 0 then
+                                    pcall(function()
+                                        firetouchinterest(rh, root, 1) firetouchinterest(lh, root, 1)
+                                        firetouchinterest(rh, root, 0) firetouchinterest(lh, root, 0)
+                                    end)
+                                end
+                            end
+                        end
+                    end
+                end
+                task.wait(0.05)
+            end
+        end)
+    end,
+})
+
+Killer:Toggle({
+    Title = "👊 Auto Punch (No Anim)",
+    Value = false,
+    Callback = function(state)
+        _G.autoPunchNoAnim = state
+        if state then
+            task.spawn(function()
+                while _G.autoPunchNoAnim do
+                    local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+                    local punch = char:FindFirstChild("Punch") or LocalPlayer.Backpack:FindFirstChild("Punch")
+                    if punch then
+                        if punch.Parent ~= char then punch.Parent = char end
+                        pcall(function()
+                            LocalPlayer.muscleEvent:FireServer("punch", "rightHand")
+                            LocalPlayer.muscleEvent:FireServer("punch", "leftHand")
+                        end)
+                    end
+                    task.wait(0.03)
+                end
+            end)
+        end
+    end,
+})
+
+Killer:Toggle({
+    Title = "🥊 Auto Punch",
+    Value = false,
+    Callback = function(state)
+        _G.fastHitActive = state
+        if state then
+            task.spawn(function()
+                while _G.fastHitActive do
+                    local punch = LocalPlayer.Backpack:FindFirstChild("Punch")
+                    if punch then
+                        punch.Parent = LocalPlayer.Character
+                        if punch:FindFirstChild("attackTime") then punch.attackTime.Value = 0 end
+                    end
+                    task.wait(0.1)
+                end
+            end)
+            task.spawn(function()
+                while _G.fastHitActive do
+                    local punch = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Punch")
+                    if punch then punch:Activate() end
+                    task.wait(0.1)
+                end
+            end)
+        end
+    end,
+})
+
+Killer:Toggle({
+    Title = "God Mode (Kill Tab)",
+    Value = false,
+    Callback = function(state)
+        _G.killerGodMode = state
+        if state then
+            task.spawn(function()
+                while _G.killerGodMode do
+                    ReplicatedStorage.rEvents.brawlEvent:FireServer("joinBrawl")
+                    task.wait()
+                end
+            end)
+        end
+    end,
+})
+
+Killer:Button({ Title = "📏 Size 30", Callback = function() ReplicatedStorage.rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 30) end })
+Killer:Button({ Title = "📏 Size 2", Callback = function() ReplicatedStorage.rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 2) end })
+
+Killer:Toggle({
+    Title = "🦵 Auto Slams",
+    Value = false,
+    Callback = function(state)
+        _G.godDamageActive = state
+        if state then
+            task.spawn(function()
+                while _G.godDamageActive do
+                    local slam = LocalPlayer.Backpack:FindFirstChild("Ground Slam") or (LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Ground Slam"))
+                    if slam then
+                        if slam.Parent == LocalPlayer.Backpack then slam.Parent = LocalPlayer.Character end
+                        if slam:FindFirstChild("attackTime") then slam.attackTime.Value = 0 end
+                        LocalPlayer.muscleEvent:FireServer("slam")
+                        slam:Activate()
+                    end
+                    task.wait(0.1)
+                end
+            end)
+        end
+    end,
+})
+
+Killer:Paragraph({ Title = "Dead Ring" })
+_G.deathRingRange = 20
+Killer:Input({
+    Title = "Range (1-150)",
+    Placeholder = "20",
+    Callback = function(text)
+        local r = tonumber(text)
+        if r then _G.deathRingRange = math.clamp(r, 1, 150) end
+    end,
+})
+
+Killer:Toggle({
+    Title = "Death Ring",
+    Value = false,
+    Callback = function(state)
+        _G.deathRingEnabled = state
+        if state then
+            if not _G.deathRingConnection then
+                _G.deathRingConnection = RunService.Heartbeat:Connect(function()
+                    local c = LocalPlayer.Character
+                    local rp = c and c:FindFirstChild("HumanoidRootPart")
+                    if not rp then return end
+                    for _, plr in ipairs(Players:GetPlayers()) do
+                        if plr ~= LocalPlayer and plr.Character then
+                            local tr = plr.Character:FindFirstChild("HumanoidRootPart")
+                            if tr and (rp.Position - tr.Position).Magnitude <= (_G.deathRingRange or 20) then
+                                local rh, lh = c:FindFirstChild("RightHand"), c:FindFirstChild("LeftHand")
+                                if rh and lh then
+                                    pcall(function()
+                                        firetouchinterest(rh, tr, 1) firetouchinterest(lh, tr, 1)
+                                        firetouchinterest(rh, tr, 0) firetouchinterest(lh, tr, 0)
+                                    end)
+                                end
+                            end
+                        end
+                    end
+                end)
+            end
+        else
+            if _G.deathRingConnection then
+                _G.deathRingConnection:Disconnect()
+                _G.deathRingConnection = nil
+            end
+        end
+    end,
+})
+
+-- =====================================================
+-- ROCK TAB
+-- =====================================================
+local Rock = Window:Tab({ Title = "Rock", Icon = "mountain" })
+
+local function gettool()
+    for _, v in pairs(LocalPlayer.Backpack:GetChildren()) do
+        if v.Name == "Punch" and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+            LocalPlayer.Character.Humanoid:EquipTool(v)
+        end
+    end
+    LocalPlayer.muscleEvent:FireServer("punch", "leftHand")
+    LocalPlayer.muscleEvent:FireServer("punch", "rightHand")
+    LocalPlayer.muscleEvent:FireServer("punch", "leftHand")
+    LocalPlayer.muscleEvent:FireServer("punch", "rightHand")
+end
+
+local rockList = {
+    {title = "💎 Tiny Rock 0", dur = 0, needed = 0},
+    {title = "🔥 Starter Rock 100", dur = 100, needed = 100},
+    {title = "🏝️ Legend Beach 5K", dur = 5000, needed = 5000},
+    {title = "❄️ Frozen 150K", dur = 150000, needed = 150000},
+    {title = "✨ Mythical 400K", dur = 400000, needed = 400000},
+    {title = "🔥 Eternal 750K", dur = 750000, needed = 750000},
+    {title = "🏆 Legend 1M", dur = 1000000, needed = 1000000},
+    {title = "👑 Muscle King 5M", dur = 5000000, needed = 5000000},
+    {title = "🌴 Jungle 10M", dur = 10000000, needed = 10000000},
+    {title = "⚙️ Industrial 25M", dur = 25000000, needed = 25000000},
+}
+
+for _, r in ipairs(rockList) do
+    Rock:Toggle({
+        Title = r.title,
+        Value = false,
+        Callback = function(Value)
+            getgenv().autoFarm = Value
+            task.spawn(function()
+                while getgenv().autoFarm do
+                    task.wait(0.01)
+                    if not getgenv().autoFarm then break end
+                    if LocalPlayer.Durability.Value >= r.dur then
+                        for _, v in pairs(workspace.machinesFolder:GetDescendants()) do
+                            if v.Name == "neededDurability" and v.Value == r.needed then
+                                local char = LocalPlayer.Character
+                                if char and char:FindFirstChild("LeftHand") and char:FindFirstChild("RightHand") then
+                                    for _ = 1, 3 do
+                                        firetouchinterest(v.Parent.Rock, char.RightHand, 0)
+                                        firetouchinterest(v.Parent.Rock, char.RightHand, 1)
+                                        firetouchinterest(v.Parent.Rock, char.LeftHand, 0)
+                                        firetouchinterest(v.Parent.Rock, char.LeftHand, 1)
+                                    end
+                                    gettool()
+                                end
+                            end
+                        end
+                    end
+                end
+            end)
+        end,
+    })
+end
+
+Rock:Paragraph({ Title = "👊 Auto Rock V2 (Teleport)" })
+
+local RockConfigurations = {
+    {name = "Jungle Rock", key = "Glitch_Jungle", dur = 10000000, pos = Vector3.new(-7706.23, 4.51, 2918.94), face = "East"},
+    {name = "Muscle King Rock", key = "Glitch_MuscleKing", dur = 5000000, pos = Vector3.new(-9040.84, 6.9, -6057.31), face = "East"},
+    {name = "Legend Rock", key = "Glitch_Legend", dur = 1000000, pos = Vector3.new(4141.13, 989.23, -4029.81), face = "North"},
+    {name = "Eternal Rock", key = "Glitch_Eternal", dur = 750000, pos = Vector3.new(-7223.26, 5.07, -1259.91), face = "West"},
+    {name = "Mythical Rock", key = "Glitch_Mythical", dur = 400000, pos = Vector3.new(2224.73, 5.03, 1251.95), face = "West"},
+    {name = "Frost Rock", key = "Glitch_Frost", dur = 150000, pos = Vector3.new(-2590.58, 5.03, -241.71), face = "East"},
+    {name = "Golden Rock", key = "Glitch_Golden", dur = 5000, pos = Vector3.new(342.33, 5.12, -590.91), face = "West"},
+    {name = "Starter Island", key = "Glitch_Starter", dur = 100, pos = Vector3.new(182.07, 5.03, -151.99), face = "West"},
+    {name = "Tiny Rock", key = "Glitch_Tiny", dur = 0, pos = Vector3.new(18.27, 5.23, 2093.81), face = "South"}
+}
+
+local FaceDirections = {North = Vector3.new(0,0,-1), South = Vector3.new(0,0,1), East = Vector3.new(1,0,0), West = Vector3.new(-1,0,0)}
+local selectedRockV2 = nil
+
+local function LockPosition(cf)
+    _G.lockRunning = true
+    _G.LockedCFrame = cf
+    if _G.lockConnection then _G.lockConnection:Disconnect() end
+    _G.lockConnection = RunService.Heartbeat:Connect(function()
+        local char = LocalPlayer.Character
+        if char and _G.lockRunning then
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            local hum = char:FindFirstChild("Humanoid")
+            if hrp and hum then
+                hrp.CFrame = _G.LockedCFrame
+                hrp.Velocity = Vector3.zero
+                hrp.RotVelocity = Vector3.zero
+                hum.PlatformStand = true
+            end
+        end
+    end)
+end
+
+local function UnlockPosition()
+    _G.lockRunning = false
+    if _G.lockConnection then _G.lockConnection:Disconnect() end
+    local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid")
+    if hum then hum.PlatformStand = false end
+end
+
+local rockNames = {}
+for _, rc in ipairs(RockConfigurations) do table.insert(rockNames, rc.name) end
+
+Rock:Dropdown({
+    Title = "🗿 Select Rock V2",
+    Values = rockNames,
+    Callback = function(s) selectedRockV2 = s end,
+})
+
+Rock:Toggle({
+    Title = "👊 Start Rock V2 Farm",
+    Value = false,
+    Callback = function(Value)
+        if Value then
+            if not selectedRockV2 then
+                WindUI:Notify({ Title = "Error", Content = "Select a rock first!", Duration = 3 })
+                return
+            end
+            for _, rc in ipairs(RockConfigurations) do
+                if rc.name == selectedRockV2 then
+                    _G[rc.key] = true
+                    task.spawn(function()
+                        while _G[rc.key] do
+                            if LocalPlayer.Durability.Value >= rc.dur then
+                                local dir = FaceDirections[rc.face] or Vector3.new(0,0,-1)
+                                local targetCF = CFrame.new(rc.pos, rc.pos + dir)
+                                local char = LocalPlayer.Character
+                                if char and char:FindFirstChild("HumanoidRootPart") then
+                                    char.HumanoidRootPart.CFrame = targetCF
+                                    LockPosition(targetCF)
+                                end
+                                local punch = LocalPlayer.Backpack:FindFirstChild("Punch") or (char and char:FindFirstChild("Punch"))
+                                if punch and char and char:FindFirstChild("Humanoid") then
+                                    if punch.Parent ~= char then char.Humanoid:EquipTool(punch) end
+                                    if punch:FindFirstChild("attackTime") then punch.attackTime.Value = 0.1 end
+                                    LocalPlayer.muscleEvent:FireServer("punch", "leftHand")
+                                    LocalPlayer.muscleEvent:FireServer("punch", "rightHand")
+                                    punch:Activate()
+                                end
+                            end
+                            task.wait()
+                        end
+                        UnlockPosition()
+                    end)
+                else
+                    _G[rc.key] = false
+                end
+            end
+        else
+            for _, rc in ipairs(RockConfigurations) do _G[rc.key] = false end
+            UnlockPosition()
+        end
+    end,
+})
+
+-- =====================================================
+-- BOSS TAB (senin verdiğin kod - tam uyarlanmış)
+-- =====================================================
+local Boss = Window:Tab({ Title = "Boss", Icon = "skull" })
+
+Boss:Paragraph({ Title = "👹 Boss Farming", Desc = "Auto farm + dodge + chest" })
+
+local StatusLabel = Boss:Paragraph({ Title = "Status: Waiting for Boss", Desc = "" })
+local BossLabel   = Boss:Paragraph({ Title = "Boss: None", Desc = "" })
+local HealthLabel = Boss:Paragraph({ Title = "Health: 0 / 0", Desc = "" })
+local NextBossLabel = Boss:Paragraph({ Title = "Next Boss: N/A", Desc = "" })
+
+Boss.Data = {
+    Running = false,
+    Generation = 0,
+    ContinueTraining = true,
+    Phase = "Waiting",
+    PunchInterval = 0.3,
+    LastPunch = 0,
+    AttackSequence = nil,
+    EvadeUntil = 0,
+    EvadeDistance = 230,
+    PunchBehindDistance = 45,
+    StompHealthThreshold = 0.35,
+    DodgeStomps = false
+}
+
+local function formatNumberBoss(num)
+    if num >= 1e18 then return string.format("%.2fQi", num/1e18) end
+    if num >= 1e15 then return string.format("%.2fQa", num/1e15) end
+    if num >= 1e12 then return string.format("%.2fT", num/1e12) end
+    if num >= 1e9 then return string.format("%.2fB", num/1e9) end
+    if num >= 1e6 then return string.format("%.2fM", num/1e6) end
+    if num >= 1e3 then return string.format("%.2fK", num/1e3) end
+    return string.format("%.0f", num)
+end
+
+local function findActiveBoss()
+    local model, stats, health, maxHealth, hitbox
+    pcall(function()
+        for _, candidate in ipairs(CollectionService:GetTagged("BossEventBoss")) do
+            if candidate:IsA("Model") and candidate:IsDescendantOf(workspace) then
+                model = candidate
+                break
+            end
+        end
+        if not model then
+            local events = workspace:FindFirstChild("Events")
+            local bossFolder = events and (events:FindFirstChild("BossEvent") or events:FindFirstChild("BossArena"))
+            if bossFolder then
+                for _, candidate in ipairs(bossFolder:GetDescendants()) do
+                    if candidate:IsA("Model") then
+                        local hasHitbox = candidate:FindFirstChild("BossDamageHitbox", true)
+                        local hasTag = CollectionService:HasTag(candidate, "BossEventBoss")
+                        if hasHitbox or hasTag then
+                            model = candidate
+                            break
+                        end
+                    end
+                end
+            end
+        end
+        if not model then return end
+        stats = model:FindFirstChild("stats")
+        health = stats and stats:FindFirstChild("Health")
+        maxHealth = stats and stats:FindFirstChild("MaxHealth")
+        hitbox = model:FindFirstChild("BossDamageHitbox", true)
+        if not hitbox or not hitbox:IsA("BasePart") then model = nil return end
+    end)
+    if not model then return nil end
+    return model, health, maxHealth, hitbox
+end
+
+local function getBossHeadPosition(model, hitbox)
+    local head = model:FindFirstChild("Head", true) or model:FindFirstChild("head", true)
+    if head and head:IsA("BasePart") then return head.Position end
+    if head and head:IsA("Bone") then return head.WorldPosition end
+    return hitbox.Position + Vector3.new(0, hitbox.Size.Y * 0.35, 0)
+end
+
+local function evadeAttack(model, hitbox, root, humanoid)
+    local sequence = model:GetAttribute("BossAttackSequence")
+    local attackKind = model:GetAttribute("BossAttackKind")
+    local attackCFrame = model:GetAttribute("BossAttackCFrame")
+    local impactTime = model:GetAttribute("BossAttackImpactTime")
+
+    if typeof(sequence) == "number" and sequence ~= Boss.Data.AttackSequence then
+        Boss.Data.AttackSequence = sequence
+        if typeof(attackKind) == "string" and typeof(attackCFrame) == "CFrame" and typeof(impactTime) == "number" then
+            Boss.Data.EvadeUntil = os.clock() + 0.6
+        end
+    end
+    if typeof(attackCFrame) ~= "CFrame" or os.clock() > Boss.Data.EvadeUntil then return end
+
+    attackKind = string.lower(tostring(attackKind or ""))
+    if string.find(attackKind, "punch", 1, true) then
+        local center = getBossHeadPosition(model, hitbox)
+        local direction = Vector3.new(attackCFrame.LookVector.X, 0, attackCFrame.LookVector.Z)
+        if direction.Magnitude < 1 then direction = Vector3.new(hitbox.CFrame.LookVector.X, 0, hitbox.CFrame.LookVector.Z) end
+        if direction.Magnitude < 1 then direction = Vector3.new(0, 0, 1) end
+        local safePosition = center - direction.Unit * Boss.Data.PunchBehindDistance
+        root.CFrame = CFrame.lookAt(safePosition, center)
+        root.AssemblyLinearVelocity = Vector3.zero
+        StatusLabel:SetTitle("Status: Dodging Punch")
+        return "Punch"
+    end
+    if not string.find(attackKind, "stomp", 1, true) then return end
+    if humanoid.Health / math.max(humanoid.MaxHealth, 1) <= Boss.Data.StompHealthThreshold then
+        Boss.Data.DodgeStomps = true
+    end
+    if not Boss.Data.DodgeStomps then return end
+    local direction = Vector3.new(root.Position.X - attackCFrame.Position.X, 0, root.Position.Z - attackCFrame.Position.Z)
+    if direction.Magnitude < 1 then direction = Vector3.new(-attackCFrame.LookVector.X, 0, -attackCFrame.LookVector.Z) end
+    if direction.Magnitude < 1 then direction = Vector3.new(1, 0, 0) end
+    direction = direction.Unit
+    local safePosition = attackCFrame.Position + direction * Boss.Data.EvadeDistance + Vector3.new(0, 18, 0)
+    root.CFrame = CFrame.lookAt(safePosition, attackCFrame.Position)
+    root.AssemblyLinearVelocity = Vector3.zero
+    StatusLabel:SetTitle("Status: Dodging Stomp")
+    return "Stomp"
+end
+
+local function attackBoss(model, health, maxHealth, hitbox)
+    local character = LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not root or not humanoid or humanoid.Health <= 0 then return end
+
+    local evadeMode = evadeAttack(model, hitbox, root, humanoid)
+    if evadeMode == "Stomp" then return end
+
+    local punch = character:FindFirstChild("Punch") or LocalPlayer.Backpack:FindFirstChild("Punch")
+    if punch and punch.Parent ~= character then pcall(function() humanoid:EquipTool(punch) end) end
+
+    local leftHand = character:FindFirstChild("LeftHand")
+    local rightHand = character:FindFirstChild("RightHand")
+    local center = getBossHeadPosition(model, hitbox)
+
+    if evadeMode ~= "Punch" then
+        root.CFrame = CFrame.lookAt(center, center + hitbox.CFrame.LookVector)
+    end
+    root.AssemblyLinearVelocity = Vector3.zero
+
+    pcall(function()
+        if leftHand then firetouchinterest(hitbox, leftHand, 0) firetouchinterest(hitbox, leftHand, 1) end
+        if rightHand then firetouchinterest(hitbox, rightHand, 0) firetouchinterest(hitbox, rightHand, 1) end
+    end)
+
+    if os.clock() - Boss.Data.LastPunch >= Boss.Data.PunchInterval then
+        Boss.Data.LastPunch = os.clock()
+        pcall(function()
+            LocalPlayer.muscleEvent:FireServer("punch", "leftHand")
+            LocalPlayer.muscleEvent:FireServer("punch", "rightHand")
+            if punch then punch:Activate() end
+        end)
+    end
+
+    BossLabel:SetTitle("Boss: " .. (workspace:GetAttribute("BossDisplayName") or model.Name))
+    HealthLabel:SetTitle("Health: " .. formatNumberBoss(health and health.Value or 0) .. " / " .. formatNumberBoss(maxHealth and maxHealth.Value or 0))
+end
+
+local function collectChest(generation)
+    StatusLabel:SetTitle("Status: Waiting for Chest")
+    local startedAt = os.clock()
+    local chest, prompt, part
+    repeat
+        pcall(function()
+            for _, candidate in ipairs(CollectionService:GetTagged("BossEventChest")) do
+                if candidate:IsDescendantOf(workspace) then chest = candidate break end
+            end
+            if not chest then chest = workspace:FindFirstChild("BossChest", true) end
+            if chest then
+                prompt = chest:FindFirstChild("bossChestPrompt", true)
+                part = prompt and prompt.Parent or (chest:IsA("Model") and (chest.PrimaryPart or chest:FindFirstChildWhichIsA("BasePart", true))) or chest
+            end
+        end)
+        if chest and chest:GetAttribute("BossChestEmerging") ~= true then break end
+        task.wait(0.1)
+    until not Boss.Data.Running or Boss.Data.Generation ~= generation or os.clock() - startedAt >= 12
+
+    if not chest or not part then return end
+    StatusLabel:SetTitle("Status: Collecting Chest")
+    startedAt = os.clock()
+    repeat
+        local character = LocalPlayer.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if root and chest.Parent and part.Parent then
+            pcall(function()
+                root.CFrame = CFrame.lookAt(part.Position + Vector3.new(0, 3, 4), part.Position)
+                root.AssemblyLinearVelocity = Vector3.zero
+            end)
+            task.wait(0.15)
+            if prompt and prompt.Parent then pcall(function() fireproximityprompt(prompt) end) end
+        end
+        task.wait(0.25)
+    until not Boss.Data.Running or Boss.Data.Generation ~= generation or LocalPlayer:GetAttribute("BossChestPending") == false or not chest.Parent or os.clock() - startedAt >= 12
+end
+
+Boss:Toggle({
+    Title = "Continue Farming after Boss Kill",
+    Value = true,
+    Callback = function(state) Boss.Data.ContinueTraining = state end,
+})
+
+task.spawn(function()
+    while true do
+        pcall(function()
+            local model, health, maxHealth = findActiveBoss()
+            if model then
+                BossLabel:SetTitle("Boss: " .. (workspace:GetAttribute("BossDisplayName") or model.Name))
+                HealthLabel:SetTitle("Health: " .. formatNumberBoss(health and health.Value or 0) .. " / " .. formatNumberBoss(maxHealth and maxHealth.Value or 0))
+                NextBossLabel:SetTitle("Next Boss: Current boss active")
+            else
+                BossLabel:SetTitle("Boss: None")
+                HealthLabel:SetTitle("Health: 0 / 0")
+                local nextTime = workspace:GetAttribute("BossSpawnNextTime")
+                if typeof(nextTime) == "number" then
+                    local countdown = math.max(0, math.floor(nextTime - workspace:GetServerTimeNow()))
+                    NextBossLabel:SetTitle(string.format("Next Boss: %dh %dmin %ds", math.floor(countdown/3600), math.floor((countdown%3600)/60), countdown%60))
+                else
+                    NextBossLabel:SetTitle("Next Boss: N/A")
+                end
+            end
+        end)
+        task.wait(0.25)
+    end
+end)
+
+Boss:Toggle({
+    Title = "Auto Farm Boss",
+    Value = false,
+    Callback = function(state)
+        Boss.Data.Running = state
+        Boss.Data.Generation = Boss.Data.Generation + 1
+        if not state then
+            StatusLabel:SetTitle("Status: Disabled")
+            return
+        end
+        local generation = Boss.Data.Generation
+        task.spawn(function()
+            local wasFighting = false
+            while Boss.Data.Running and Boss.Data.Generation == generation do
+                pcall(function()
+                    local model, health, maxHealth, hitbox = findActiveBoss()
+                    if model then
+                        if not wasFighting then
+                            wasFighting = true
+                            Boss.Data.AttackSequence = nil
+                            Boss.Data.EvadeUntil = 0
+                            Boss.Data.DodgeStomps = false
+                        end
+                        local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+                        if humanoid and humanoid.Health > 0 then
+                            StatusLabel:SetTitle("Status: Fighting")
+                            attackBoss(model, health, maxHealth, hitbox)
+                        else
+                            StatusLabel:SetTitle("Status: Waiting for Respawn")
+                        end
+                    elseif wasFighting then
+                        wasFighting = false
+                        pcall(function() collectChest(generation) end)
+                        BossLabel:SetTitle("Boss: None")
+                        HealthLabel:SetTitle("Health: 0 / 0")
+                        StatusLabel:SetTitle("Status: Waiting for Boss")
+                    else
+                        StatusLabel:SetTitle("Status: Waiting for Boss")
+                    end
+                end)
+                task.wait(wasFighting and 0.03 or 0.25)
+            end
+        end)
+    end,
+})
+
+-- =====================================================
+-- FAST FARM TAB
+-- =====================================================
+local FastFarming = Window:Tab({ Title = "Fast Farm", Icon = "zap" })
+
+local function formatNumber(num)
+    if num >= 1e18 then return string.format("%.2fQi", num/1e18) end
+    if num >= 1e15 then return string.format("%.2fQa", num/1e15) end
+    if num >= 1e12 then return string.format("%.2fT", num/1e12) end
+    if num >= 1e9 then return string.format("%.2fB", num/1e9) end
+    if num >= 1e6 then return string.format("%.2fM", num/1e6) end
+    if num >= 1e3 then return string.format("%.2fK", num/1e3) end
+    return string.format("%.0f", num)
+end
+
+local leaderstats = LocalPlayer:WaitForChild("leaderstats")
+local strengthStat = leaderstats:WaitForChild("Strength")
+local rebirthsStat = leaderstats:WaitForChild("Rebirths")
+local durabilityStat = LocalPlayer:WaitForChild("Durability")
+
+local isRebirthActive, isStrengthActive = false, false
+local repSpeed = 462
+local lastRebirthCount = rebirthsStat.Value
+local rebirthGained = 0
+local lastStrength = strengthStat.Value
+local strengthGained = 0
+
+FastFarming:Paragraph({ Title = "👑 Fast Rebirth" })
+local rebStatus = FastFarming:Paragraph({ Title = "Status: Inactive", Desc = "" })
+local rebStats = FastFarming:Paragraph({ Title = "Rebirths: " .. formatNumber(rebirthsStat.Value) .. " | Gained: 0", Desc = "" })
+
+FastFarming:Toggle({
+    Title = "⚡ Fast Rebirth",
+    Value = false,
+    Callback = function(state)
+        isRebirthActive = state
+        if state then
+            if isStrengthActive then end
+            rebStatus:SetTitle("Status: Rebirthing...")
+            task.spawn(function()
+                while isRebirthActive do
+                    local currentReb = rebirthsStat.Value
+                    local targetStrength = 5000 + currentReb * 2550
+                    if strengthStat.Value < targetStrength then
+                        LocalPlayer.muscleEvent:FireServer("rep")
+                        rebStatus:SetTitle("Status: Training Strength...")
+                    else
+                        ReplicatedStorage.rEvents.rebirthRemote:InvokeServer("rebirthRequest")
+                        rebStatus:SetTitle("Status: Requesting Rebirth...")
+                    end
+                    task.wait(0.01)
+                end
+                rebStatus:SetTitle("Status: Inactive")
+            end)
+        else
+            rebStatus:SetTitle("Status: Inactive")
+        end
+    end,
+})
+
+rebirthsStat:GetPropertyChangedSignal("Value"):Connect(function()
+    local current = rebirthsStat.Value
+    if current > lastRebirthCount then
+        rebirthGained = rebirthGained + (current - lastRebirthCount)
+        rebStats:SetTitle("Rebirths: " .. formatNumber(current) .. " | Gained: " .. formatNumber(rebirthGained))
+        lastRebirthCount = current
+    end
+end)
+
+FastFarming:Paragraph({ Title = "💪 Fast Strength" })
+local strStatus = FastFarming:Paragraph({ Title = "Status: Inactive", Desc = "" })
+local strStats = FastFarming:Paragraph({ Title = "Strength: " .. formatNumber(strengthStat.Value) .. " | Gained: 0", Desc = "" })
+
+FastFarming:Input({
+    Title = "Reps per second",
+    Placeholder = "462",
+    Callback = function(text)
+        local val = tonumber(text)
+        if val and val > 0 then repSpeed = math.clamp(math.floor(val), 1, 1100) end
+    end,
+})
+
+FastFarming:Toggle({
+    Title = "💪 Start Farm",
+    Value = false,
+    Callback = function(state)
+        isStrengthActive = state
+        if state then
+            strStatus:SetTitle("Status: Farming")
+            task.spawn(function()
+                local tokens = 0
+                local lastTick = os.clock()
+                while isStrengthActive do
+                    local now = os.clock()
+                    local dt = now - lastTick
+                    lastTick = now
+                    tokens = math.min(24, tokens + repSpeed * dt)
+                    while tokens >= 1 do
+                        LocalPlayer.muscleEvent:FireServer("rep")
+                        tokens = tokens - 1
+                    end
+                    task.wait()
+                end
+                strStatus:SetTitle("Status: Inactive")
+            end)
+        else
+            strStatus:SetTitle("Status: Inactive")
+        end
+    end,
+})
+
+strengthStat:GetPropertyChangedSignal("Value"):Connect(function()
+    local current = strengthStat.Value
+    if current > lastStrength then
+        strengthGained = strengthGained + (current - lastStrength)
+        strStats:SetTitle("Strength: " .. formatNumber(current) .. " | Gained: " .. formatNumber(strengthGained))
+        lastStrength = current
+    end
+end)
+
+FastFarming:Paragraph({ Title = "This Tab Made By Henne ❤️" })
+
+-- =====================================================
+-- PETS TAB
+-- =====================================================
+local pets = Window:Tab({ Title = "Pets", Icon = "paw-print" })
+
+pets:Paragraph({ Title = "💰 Auto Buy" })
+
+local selectedPet = "Orange Hedgehog"
+local petList = {
+    "Orange Hedgehog (Basic)", "Silver Dog (Basic)", "Red Kitty (Basic)", "Blue Birdie (Basic)", "Blue Bunny (Basic)", "Core Pup (Basic)",
+    "Green Butterfly (Rare)", "Yellow Butterfly (Rare)", "Magic Butterfly (Rare)", "Volt Talon (Rare)",
+    "Red Dragon (Epic)", "Purple Dragon (Epic)", "Blue Firecaster (Epic)", "Red Firecaster (Epic)", "Green Firecaster (Epic)", "Reactor Bea (Epic)",
+    "Golden Viking (Legendary)", "Gold Warrior (Legendary)", "Infernal Dragon (Legendary)", "Dark Golem (Legendary)", "Muscle Sensei (Legendary)", "Plasma Ravager (Legendary)",
+    "Orange Pegasus (Unique)", "White Pegasus (Unique)", "Blue Pheonix (Unique)", "Golden Pheonix (Unique)", "White Pheonix (Unique)", "Crimson Falcon (Unique)", "Purple Falcon (Unique)", "Ultra Birdie (Unique)", "Dark Vampy (Unique)", "Frostwave Legends Penguin (Unique)", "Dark Legends Manticore (Unique)", "Darkstar Hunter (Unique)", "Lightning Strike Phantom (Unique)", "Cybernetic Showdown Dragon (Unique)", "Phantom Genesis Dragon (Unique)", "Eternal Strike Leviathan (Unique)", "Ultimate Supernova Pegasus (Unique)", "Titan Reactor (Unique)", "Neon Guardian (Unique)", "Apex Overlord (Unique)"
+}
+
+pets:Dropdown({
+    Title = "🐢 Select Pet",
+    Values = petList,
+    Callback = function(text)
+        selectedPet = text:match("^(.-)%s*%(.-%)$") or text
+    end,
+})
+
+pets:Toggle({
+    Title = "Auto Open Pet",
+    Value = false,
+    Callback = function(bool)
+        _G.autoHatchPet = bool
+        if bool then
+            task.spawn(function()
+                while _G.autoHatchPet and selectedPet ~= "" do
+                    local petShopRemote = ReplicatedStorage.rEvents:FindFirstChild("cPetShopRemote") or ReplicatedStorage:FindFirstChild("cPetShopRemote")
+                    local runtimeFolder = ReplicatedStorage:FindFirstChild("shared") and ReplicatedStorage.shared:FindFirstChild("runtime") and ReplicatedStorage.shared.runtime:FindFirstChild("cPetShopFolder")
+                    local petToOpen = runtimeFolder and runtimeFolder:FindFirstChild(selectedPet)
+                    if petToOpen and petShopRemote then
+                        pcall(function() petShopRemote:InvokeServer(petToOpen) end)
+                    end
+                    task.wait(0.1)
+                end
+            end)
+        end
+    end,
+})
+
+pets:Paragraph({ Title = "💫 Auto Buy Aura" })
+local selectedAura = "Blue Aura"
+local auraList = {
+    "Blue Aura (Basic)", "Green Aura (Basic)", "Yellow Aura (Basic)", "Purple Aura (Basic)", "Red Aura (Basic)",
+    "Electro (Rare)", "Lightning (Rare)", "Dark Electro (Rare)", "Dark Lightning (Rare)",
+    "Azure Tundra (Epic)", "Dark Storm (Epic)", "Inferno (Epic)", "Muscle King (Epic)", "Power Lightning (Epic)", "Purple Nova (Epic)",
+    "Supernova (Legendary)", "Ultra Inferno (Legendary)", "Enchanted Mirage (Unique)", "Astral Electro (Unique)", "Eternal Megastrike (Unique)", "Grand Supernova (Unique)", "Entropic Blast (Unique)", "Ultra Mirage (Unique)", "Unstable Mirage (Unique)"
+}
+
+pets:Dropdown({
+    Title = "💫 Select Aura",
+    Values = auraList,
+    Callback = function(text) selectedAura = text:match("^(.-)%s*%(.-%)$") or text end,
+})
+
+pets:Toggle({
+    Title = "Auto Open Aura",
+    Value = false,
+    Callback = function(bool)
+        _G.autoHatchAura = bool
+        if bool then
+            task.spawn(function()
+                while _G.autoHatchAura and selectedAura ~= "" do
+                    local petShopRemote = ReplicatedStorage.rEvents:FindFirstChild("cPetShopRemote") or ReplicatedStorage:FindFirstChild("cPetShopRemote")
+                    local runtimeFolder = ReplicatedStorage:FindFirstChild("shared") and ReplicatedStorage.shared:FindFirstChild("runtime") and ReplicatedStorage.shared.runtime:FindFirstChild("cPetShopFolder")
+                    local auraToOpen = runtimeFolder and runtimeFolder:FindFirstChild(selectedAura)
+                    if auraToOpen and petShopRemote then
+                        pcall(function() petShopRemote:InvokeServer(auraToOpen) end)
+                    end
+                    task.wait(0.1)
+                end
+            end)
+        end
+    end,
+})
+
+pets:Paragraph({ Title = "✨ Auto Evolve Pet" })
+local selectedEvolvePet = ""
+pets:Dropdown({
+    Title = "🐾 Select Pet to Evolve",
+    Values = petList,
+    Callback = function(text) selectedEvolvePet = text:match("^(.-)%s*%(.-%)$") or text end,
+})
+
+pets:Toggle({
+    Title = "🎯 Auto Evolve Selected",
+    Value = false,
+    Callback = function(state)
+        _G.autoEvolvePet = state
+        if state and selectedEvolvePet ~= "" then
+            local petName = selectedEvolvePet:match("^(.-)%s*%(") or selectedEvolvePet
+            task.spawn(function()
+                while _G.autoEvolvePet do
+                    pcall(function()
+                        ReplicatedStorage.rEvents.petEvolveEvent:FireServer("evolvePet", petName)
+                    end)
+                    task.wait(0.5)
+                end
+            end)
+        end
+    end,
+})
+
+pets:Button({
+    Title = "⚡ Quick Evolve (1x)",
+    Callback = function()
+        if selectedEvolvePet == "" then return end
+        local petName = selectedEvolvePet:match("^(.-)%s*%(") or selectedEvolvePet
+        pcall(function() ReplicatedStorage.rEvents.petEvolveEvent:FireServer("evolvePet", petName) end)
+    end,
+})
+
+-- =====================================================
+-- STATS TAB
+-- =====================================================
+local estadisticas = Window:Tab({ Title = "Stats", Icon = "bar-chart-3" })
+
+local SelectPlayerName = ""
+local playerList = {}
+for _, p in pairs(Players:GetPlayers()) do
+    table.insert(playerList, p.DisplayName .. " | " .. p.Name)
+end
+
+estadisticas:Dropdown({
+    Title = "Select Player",
+    Values = playerList,
+    Callback = function(Value)
+        SelectPlayerName = Value:match("| (.+)") or Value
+    end,
+})
+
+local function FormatDisplay(value)
+    local function withCommas(n)
+        local s = tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+        return s
+    end
+    local function abbrev(n)
+        local abs = {"", "K", "M", "B", "T", "Qa", "Qi"}
+        local i = 1
+        while n >= 1000 and i < #abs do n = n / 1000 i = i + 1 end
+        return string.format("%.2f", n) .. abs[i]
+    end
+    return "[ " .. withCommas(value) .. " | " .. abbrev(value) .. " ]"
+end
+
+local Update = estadisticas:Paragraph({ Title = "💪 Strength: -", Desc = "" })
+local Update1 = estadisticas:Paragraph({ Title = "💎 Gems: -", Desc = "" })
+local Update2 = estadisticas:Paragraph({ Title = "🪽 Rebirth: -", Desc = "" })
+local Update3 = estadisticas:Paragraph({ Title = "⚡️ Agility: -", Desc = "" })
+local Update4 = estadisticas:Paragraph({ Title = "👊 Durability: -", Desc = "" })
+local Update5 = estadisticas:Paragraph({ Title = "🔪 Kills: -", Desc = "" })
+local Update9 = estadisticas:Paragraph({ Title = "📍 Current Map: -", Desc = "" })
+local Update12 = estadisticas:Paragraph({ Title = "😈 Evil Karma: -", Desc = "" })
+local Update13 = estadisticas:Paragraph({ Title = "😇 Good Karma: -", Desc = "" })
+
+task.spawn(function()
+    while task.wait(0.5) do
+        if SelectPlayerName ~= "" then
+            local player = Players:FindFirstChild(SelectPlayerName)
+            if player then
+                if player:FindFirstChild("Gems") then Update1:SetTitle("💎 Gems: " .. FormatDisplay(player.Gems.Value)) end
+                if player:FindFirstChild("Agility") then Update3:SetTitle("⚡️ Agility: " .. FormatDisplay(player.Agility.Value)) end
+                if player:FindFirstChild("Durability") then Update4:SetTitle("👊 Durability: " .. FormatDisplay(player.Durability.Value)) end
+                if player:FindFirstChild("evilKarma") then Update12:SetTitle("😈 Evil Karma: " .. FormatDisplay(player.evilKarma.Value)) end
+                if player:FindFirstChild("goodKarma") then Update13:SetTitle("😇 Good Karma: " .. FormatDisplay(player.goodKarma.Value)) end
+                local ls = player:FindFirstChild("leaderstats")
+                if ls then
+                    if ls:FindFirstChild("Strength") then Update:SetTitle("💪 Strength: " .. FormatDisplay(ls.Strength.Value)) end
+                    if ls:FindFirstChild("Rebirths") then Update2:SetTitle("🪽 Rebirth: " .. FormatDisplay(ls.Rebirths.Value)) end
+                    if ls:FindFirstChild("Kills") then Update5:SetTitle("🔪 Kills: " .. FormatDisplay(ls.Kills.Value)) end
+                end
+                Update9:SetTitle("📍 Current Map: " .. (player:FindFirstChild("currentMap") and tostring(player.currentMap.Value) or "Unknown"))
+            end
+        end
+    end
+end)
+
+-- =====================================================
+-- TELEPORT TAB
+-- =====================================================
+local teleport = Window:Tab({ Title = "Teleport", Icon = "map-pin" })
+
+local function tp(pos, name)
+    local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    char:WaitForChild("HumanoidRootPart").CFrame = CFrame.new(pos)
+    WindUI:Notify({ Title = "Kryvex", Content = name .. " ışınlanıldı", Duration = 2 })
+end
+
+teleport:Button({ Title = "🏠 Spawn", Callback = function() tp(Vector3.new(2, 8, 115), "Spawn") end })
+teleport:Button({ Title = "🔮 Secret Area", Callback = function() tp(Vector3.new(1947, 2, 6191), "Secret Area") end })
+teleport:Button({ Title = "🏝️ Tiny Island", Callback = function() tp(Vector3.new(-34, 7, 1903), "Tiny Island") end })
+teleport:Button({ Title = "❄️ Frozen Island", Callback = function() tp(Vector3.new(-2600, 3, -403), "Frozen Island") end })
+teleport:Button({ Title = "⚡ Mythical Island", Callback = function() tp(Vector3.new(2255, 7, 1071), "Mythical Island") end })
+teleport:Button({ Title = "🔥 Hell Island", Callback = function() tp(Vector3.new(-6768, 7, -1287), "Hell Island") end })
+teleport:Button({ Title = "🛡️ Legend Island", Callback = function() tp(Vector3.new(4604, 991, -3887), "Legend Island") end })
+teleport:Button({ Title = "👑 Muscle King", Callback = function() tp(Vector3.new(-8646, 17, -5738), "Muscle King") end })
+teleport:Button({ Title = "🌴 Jungle Island", Callback = function() tp(Vector3.new(-8659, 6, 2384), "Jungle Island") end })
+teleport:Button({ Title = "⚙️ Industrial Gym", Callback = function() tp(Vector3.new(-5350, 57, 4929), "Industrial Gym") end })
+teleport:Button({ Title = "⚔️ Brawl Regular", Callback = function() tp(Vector3.new(-1849, 20, -6335), "Brawl Regular") end })
+teleport:Button({ Title = "🏜️ Brawl Desert", Callback = function() tp(Vector3.new(960, 17, -7398), "Brawl Desert") end })
+teleport:Button({ Title = "🌋 Brawl Lava", Callback = function() tp(Vector3.new(4471, 119, -8836), "Brawl Lava") end })
+
+-- =====================================================
+-- MISC TAB
+-- =====================================================
+local Misc = Window:Tab({ Title = "Misc", Icon = "settings" })
+
+Misc:Input({
+    Title = "⚡️ Set Speed",
+    Placeholder = "16",
+    Callback = function(Value)
+        local Speed = tonumber(Value)
+        if Speed then _G.SetSpeedValue = Speed end
+    end,
+})
+
+Misc:Toggle({
+    Title = "⚡️ Set Speed",
+    Value = false,
+    Callback = function(Value)
+        _G.SetSpeedEnabled = Value
+        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum.WalkSpeed = Value and (_G.SetSpeedValue or 16) or 16
+        end
+    end,
+})
+
+Misc:Input({
+    Title = "📏 Set Size",
+    Placeholder = "2",
+    Callback = function(Value)
+        local Size = tonumber(Value)
+        if Size then _G.SetSizeValue = Size end
+    end,
+})
+
+Misc:Toggle({
+    Title = "📏 Set Size",
+    Value = false,
+    Callback = function(Value)
+        _G.SetSizeEnabled = Value
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            if Value then
+                _G.OriginalSize = hrp.Size
+                local s = _G.SetSizeValue or 2
+                hrp.Size = Vector3.new(s, s, s)
+            else
+                hrp.Size = _G.OriginalSize or Vector3.new(2, 2, 1)
+            end
+        end
+    end,
+})
+
+Misc:Button({
+    Title = "🚀 FPS Booster",
+    Callback = function()
+        local lighting = game:GetService("Lighting")
+        lighting.Brightness = 0.5
+        lighting.OutdoorAmbient = Color3.fromRGB(120, 120, 120)
+        lighting.Ambient = Color3.fromRGB(120, 120, 120)
+        lighting.ClockTime = 14
+        local terrain = workspace:FindFirstChildOfClass("Terrain")
+        if terrain then
+            terrain.WaterWaveSize = 0
+            terrain.WaterWaveSpeed = 0
+            terrain.WaterReflectance = 0
+        end
+        for _, v in pairs(game:GetDescendants()) do
+            if v:IsA("ParticleEmitter") or v:IsA("Trail") then v.Enabled = false
+            elseif v:IsA("BlurEffect") or v:IsA("SunRaysEffect") then v.Enabled = false end
+        end
+        WindUI:Notify({ Title = "Kryvex", Content = "FPS Boosted!", Duration = 3 })
+    end,
+})
+
+Misc:Toggle({
+    Title = "🎰 Auto Fortune Wheel",
+    Value = false,
+    Callback = function(Value)
+        _G.autoFortuneWheelActive = Value
+        if Value then
+            task.spawn(function()
+                while _G.autoFortuneWheelActive do
+                    pcall(function()
+                        local wheelRemote = ReplicatedStorage.rEvents:FindFirstChild("openFortuneWheelRemote")
+                        local wheelChance = ReplicatedStorage:FindFirstChild("shared") and ReplicatedStorage.shared:FindFirstChild("catalogs") and ReplicatedStorage.shared.catalogs:FindFirstChild("fortuneWheelChances") and ReplicatedStorage.shared.catalogs.fortuneWheelChances:FindFirstChild("Fortune Wheel")
+                        if wheelRemote and wheelChance then
+                            wheelRemote:InvokeServer("openFortuneWheel", wheelChance)
+                        end
+                    end)
+                    task.wait(0.5)
+                end
+            end)
+        end
+    end,
+})
+
+Misc:Button({
+    Title = "🔄 Rejoin Game",
+    Callback = function()
+        game:GetService("TeleportService"):Teleport(game.PlaceId, LocalPlayer)
+    end,
+})
+
+Misc:Toggle({
+    Title = "🌊 Walk On Water",
+    Value = false,
+    Callback = function(Value)
+        _G.WalkOnWater = Value
+        if Value then
+            task.spawn(function()
+                while _G.WalkOnWater do
+                    local Root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    if Root then
+                        local RayParams = RaycastParams.new()
+                        RayParams.FilterType = Enum.RaycastFilterType.Exclude
+                        RayParams.FilterDescendantsInstances = {LocalPlayer.Character}
+                        local Result = workspace:Raycast(Root.Position, Vector3.new(0, -15, 0), RayParams)
+                        if Result and Result.Instance and Result.Material == Enum.Material.Water then
+                            if not _G.WaterWalkPart then
+                                local Part = Instance.new("Part")
+                                Part.Name = "KryvexWaterWalk"
+                                Part.Size = Vector3.new(8, 1, 8)
+                                Part.Transparency = 1
+                                Part.Anchored = true
+                                Part.CanCollide = true
+                                Part.Parent = workspace
+                                _G.WaterWalkPart = Part
+                            end
+                            _G.WaterWalkPart.CFrame = CFrame.new(Result.Position.X, Result.Position.Y, Result.Position.Z)
+                        end
+                    end
+                    task.wait()
+                end
+            end)
+        else
+            if _G.WaterWalkPart then _G.WaterWalkPart:Destroy() _G.WaterWalkPart = nil end
+        end
+    end,
+})
+
+Misc:Toggle({
+    Title = "🔒 Lock Position",
+    Value = false,
+    Callback = function(Value)
+        _G.LockPosition = Value
+        if _G.LockPositionConnection then _G.LockPositionConnection:Disconnect() _G.LockPositionConnection = nil end
+        if Value then
+            local Root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            if Root then
+                local LockedCFrame = Root.CFrame
+                _G.LockPositionConnection = RunService.Heartbeat:Connect(function()
+                    if _G.LockPosition and Root and Root.Parent then
+                        Root.CFrame = LockedCFrame
+                        Root.AssemblyLinearVelocity = Vector3.zero
+                        Root.AssemblyAngularVelocity = Vector3.zero
+                    end
+                end)
+            end
+        end
+    end,
+})
+
+Misc:Toggle({
+    Title = "👻 No Clip",
+    Value = false,
+    Callback = function(Value)
+        _G.NoClip = Value
+        if _G.NoClipConnection then _G.NoClipConnection:Disconnect() _G.NoClipConnection = nil end
+        if Value then
+            _G.NoClipConnection = RunService.Stepped:Connect(function()
+                local Character = LocalPlayer.Character
+                if Character then
+                    for _, Part in ipairs(Character:GetDescendants()) do
+                        if Part:IsA("BasePart") then Part.CanCollide = false end
+                    end
+                end
+            end)
+        else
+            local Character = LocalPlayer.Character
+            if Character then
+                for _, Part in ipairs(Character:GetDescendants()) do
+                    if Part:IsA("BasePart") then Part.CanCollide = true end
+                end
+            end
+        end
+    end,
+})
+
+Misc:Toggle({
+    Title = "🦘 Infinite Jump",
+    Value = false,
+    Callback = function(Value)
+        _G.InfiniteJumpEnabled = Value
+    end,
+})
+
+UserInputService.JumpRequest:Connect(function()
+    if _G.InfiniteJumpEnabled then
+        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end
+end)
+
+-- =====================================================
+-- CREDITS TAB
+-- =====================================================
+local credits = Window:Tab({ Title = "Credits", Icon = "heart" })
+
+credits:Paragraph({
+    Title = "✨ Kryvex Hub → WindUI",
+    Desc = "Original Developer: WozzyLaco\nSpecial Thanks: Halis & RuLing\nFully converted to WindUI",
+})
+
+credits:Button({
+    Title = "Discord Link",
+    Callback = function()
+        setclipboard("https://discord.gg/DbAU5Z6HPd")
+        WindUI:Notify({ Title = "Copied!", Content = "Discord link copied to clipboard", Duration = 3 })
+    end,
+})
+
+credits:Paragraph({
+    Title = "🚀 KRYVEX PUBLIC V3",
+    Desc = "Thank you for using Kryvex Hub!",
+})
+
+print("[Kryvex] Fully loaded with WindUI + Boss fix")

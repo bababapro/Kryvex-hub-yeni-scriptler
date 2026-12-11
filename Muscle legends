@@ -2333,7 +2333,7 @@ useMsg.TextColor3 = Color3.fromRGB(255, 255, 255)
 credits:AddLabel("👇 My Discord Server Link Here")
 
 credits:AddButton("Discord Link", function()
-    setclipboard("https://discord.gg/DbAU5Z6HPd")
+    setclipboard("https://discord.gg/Z9reQuAsm")
 end)
 
 credits:AddLabel(" ")

@@ -1,5 +1,5 @@
 -- ============================================================
--- +1 Tongue Escape | Kryvex UI
+-- +1 Tongue Escape | Virex UI
 -- ============================================================
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
 
+-- Virex Library
 local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/jakeybeer/Kryvex/main/Kryvex.lua"))()
 
 -- ============================================================
@@ -314,11 +315,7 @@ end
 local function autoTrain()
     local list = getTrainers()
     if #list == 0 then return end
-    -- Pick highest trainer we can afford / unlocked based on rebirths
     local target = list[#list]
-    -- Optional: use lowest unlocked trainer with highest multiplier under our rebirths
-    local rebirths = getStat("Rebirths")
-    -- Simple: use highest trainer (game usually scales)
     if not target then return end
     if State.MoveBusy then return end
     State.MoveBusy = true
@@ -351,13 +348,18 @@ local function autoDaily()
     end
 end
 
+local function getPadCount()
+    local n = 0
+    for _ in pairs(State.WinPads) do n += 1 end
+    return n
+end
+
 local function scanWinPads()
     if State.Scanning then return false end
     State.Scanning = true
     local hrp = getHRP()
     local savedCF = hrp and hrp.CFrame or nil
     State.StageAnchors = {}
-    -- find stage anchors from map
     local map = Workspace:FindFirstChild("Map")
     local stages = map and map:FindFirstChild("Stages")
     if stages then
@@ -373,7 +375,6 @@ local function scanWinPads()
             end
         end
     end
-    -- scan give wins pads
     local function scanGive()
         local give = map and map:FindFirstChild("GiveWins")
         if not give then return 0 end
@@ -398,7 +399,6 @@ local function scanWinPads()
         return added
     end
     local total = scanGive()
-    -- Stream around each stage anchor
     for i = 1, MAX_STAGE do
         if not scanRunning then break end
         local anchor = State.StageAnchors[i]
@@ -416,12 +416,6 @@ local function scanWinPads()
     return true
 end
 
-local function getPadCount()
-    local n = 0
-    for _ in pairs(State.WinPads) do n += 1 end
-    return n
-end
-
 -- ============================================================
 -- Loop manager
 -- ============================================================
@@ -437,7 +431,7 @@ local function startLoop(name)
     task.spawn(function()
         while l.running and l.gen == gen and not Library.Unloaded do
             local ok, err = pcall(l.fn)
-            if not ok then warn("[Loop:" .. name .. "] " .. tostring(err)) end
+            if not ok then warn("[Virex:Loop:" .. name .. "] " .. tostring(err)) end
             if not l.running or l.gen ~= gen then break end
             task.wait(l.interval)
         end
@@ -453,8 +447,8 @@ end
 -- UI
 -- ============================================================
 local Window = Library:CreateWindow({
-    Title = "Ouroboros | +1 Tongue Escape",
-    Footer = "Kryvex UI | v0.1",
+    Title = "Virex | +1 Tongue Escape",
+    Footer = "Virex UI | v0.1",
     Icon = 78539693571783,
     NotifySide = "Right",
 })
@@ -495,7 +489,7 @@ end })
 
 local socials = Tabs.Info:AddRightGroupbox("Socials", "link")
 socials:AddButton({ Text = "Discord", Func = function()
-    if setclipboard then setclipboard("https://discord.gg/synapsex"); Library:Notify("Copied Discord") end
+    if setclipboard then setclipboard("https://discord.gg/virex"); Library:Notify("Copied Virex Discord") end
 end })
 
 task.spawn(function()
@@ -849,5 +843,5 @@ task.spawn(function()
     end)
 end)
 
-Library:Notify("Ouroboros loaded for +1 Tongue Escape")
+Library:Notify("Virex loaded for +1 Tongue Escape")
 if Library.Toggles.HideUiOnStart.Value then Library:Toggle(false) end

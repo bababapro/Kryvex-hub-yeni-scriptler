@@ -1,5 +1,5 @@
 -- ============================================================
--- +1 Clone Evolution | Kryvex UI
+-- +1 Clone Evolution | Virex UI
 -- ============================================================
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -12,7 +12,7 @@ local Workspace = game:GetService("Workspace")
 local LocalPlayer = Players.LocalPlayer
 local RS = game:GetService("ReplicatedStorage")
 
--- Kryvex Library
+-- Virex Library
 local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/jakeybeer/Kryvex/main/Kryvex.lua"))()
 
 local State = {
@@ -438,7 +438,7 @@ local function startLoop(name)
     task.spawn(function()
         while l.running and l.gen == gen and not Library.Unloaded do
             local ok, err = pcall(l.fn)
-            if not ok then warn("[Loop:" .. name .. "] " .. tostring(err)) end
+            if not ok then warn("[Virex:Loop:" .. name .. "] " .. tostring(err)) end
             if not l.running or l.gen ~= gen then break end
             task.wait(l.interval)
         end
@@ -456,8 +456,8 @@ end
 -- UI
 -- ============================================================
 local Window = Library:CreateWindow({
-    Title = "Ouroboros | +1 Clone Evolution",
-    Footer = "Kryvex UI | v0.4",
+    Title = "Virex | +1 Clone Evolution",
+    Footer = "Virex UI | v0.4",
     Icon = 78539693571783,
     NotifySide = "Right",
 })
@@ -501,10 +501,10 @@ end })
 
 local socials = Tabs.Info:AddRightGroupbox("Socials", "link")
 socials:AddButton({ Text = "Discord", Func = function()
-    if setclipboard then setclipboard("https://discord.gg/synapsex"); Library:Notify("Copied Discord") end
+    if setclipboard then setclipboard("https://discord.gg/virex"); Library:Notify("Copied Virex Discord") end
 end })
 socials:AddButton({ Text = "Rscripts", Func = function()
-    if setclipboard then setclipboard("https://rscripts.net/@Ouroboros"); Library:Notify("Copied Rscripts") end
+    if setclipboard then setclipboard("https://rscripts.net/@Virex"); Library:Notify("Copied Virex Rscripts") end
 end })
 
 task.spawn(function()
@@ -914,11 +914,11 @@ end)
 -- ============================================================
 task.spawn(function()
     local ok, err = pcall(loadServices)
-    if not ok then warn("[Ouroboros] service load failed: " .. tostring(err)) end
+    if not ok then warn("[Virex] service load failed: " .. tostring(err)) end
 end)
 
 local clock = os.clock()
 while not q8.ready and os.clock() - clock < 15 do task.wait(0.1) end
 
 if Library.Toggles.HideUiOnStart.Value then Library:Toggle(false) end
-Library:Notify("Ouroboros loaded for +1 Clone Evolution")
+Library:Notify("Virex loaded for +1 Clone Evolution")

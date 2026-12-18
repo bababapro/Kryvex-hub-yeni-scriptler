@@ -15,7 +15,7 @@ local displayName = LocalPlayer.DisplayName
 -- ============================================
 -- WINDOW
 -- ============================================
-local window = library:AddWindow("Virex Hub V4 | Muscle Legends || HI - " .. displayName, {
+local window = library:AddWindow("Virex Hub V4 || By WozzyLaco || HI - " .. displayName, {
     title_bar = {
         Color3.fromRGB(255, 0, 0),
         Color3.fromRGB(100, 0, 0),

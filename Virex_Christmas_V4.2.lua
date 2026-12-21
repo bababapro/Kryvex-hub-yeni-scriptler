@@ -1,4 +1,4 @@
-local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/SynioxStudios/UI/refs/heads/main/Kryvex%20UI.txt"))()
+local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/SynioxStudios/UI/refs/heads/main/Kryvex%20UI.txt", true))()
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

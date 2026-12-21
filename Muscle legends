@@ -1523,7 +1523,7 @@ end)
 -- ============================================
 -- BOSS TAB
 -- ============================================
-local boss = window:AddTab("Boss")
+local Boss = window:AddTab("Boss")
 Boss:AddLabel("👹 Boss Farming:")
 Boss.StatusLabel = Boss:AddLabel("Status: Waiting for Boss")
 Boss.BossLabel = Boss:AddLabel("Boss: None")

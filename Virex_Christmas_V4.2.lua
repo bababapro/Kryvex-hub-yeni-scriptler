@@ -1,4 +1,10 @@
-local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/SynioxStudios/UI/refs/heads/main/Kryvex%20UI.txt"))()
+local success, library = pcall(function()
+    return loadstring(game:HttpGet("https://raw.githubusercontent.com/SynioxStudios/UI/refs/heads/main/Kryvex%20UI.txt"))()
+end)
+if not success or not library then
+    game:GetService("StarterGui"):SetCore("SendNotification", {Title = "HATA", Text = "UI kütüphanesi yüklenemedi!", Duration = 10})
+    return
+end
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

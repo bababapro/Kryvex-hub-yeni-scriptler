@@ -1,4 +1,4 @@
-local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/SynioxStudios/UI/refs/heads/main/Kryvex%20UI.txt", true))()
+local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/SynioxStudios/UI/refs/heads/main/Kryvex%20UI.txt"))()
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,7 +15,7 @@ local displayName = LocalPlayer.DisplayName
 -- ============================================
 -- WINDOW
 -- ============================================
-local window = library:AddWindow("Virex Hub V4 || By WozzyLaco || HI - " .. displayName, {
+local window = library:AddWindow("Virex Hub V4.2 || By WozzyLaco || HI - " .. displayName, {
     title_bar = {
         Color3.fromRGB(255, 0, 0),
         Color3.fromRGB(100, 0, 0),
@@ -34,7 +34,7 @@ local window = library:AddWindow("Virex Hub V4 || By WozzyLaco || HI - " .. disp
 })
 
 -- ============================================
--- HOME TAB (NEW)
+-- HOME TAB
 -- ============================================
 local Home = window:AddTab("Home")
 
@@ -54,6 +54,16 @@ end
 
 local executorName = GetExecutorName()
 
+-- VERSION BIG
+local versionLabel = Home:AddLabel("VERSION = 4.2")
+pcall(function()
+    versionLabel.TextSize = 32
+    versionLabel.Font = Enum.Font.GothamBold
+    versionLabel.TextColor3 = Color3.fromRGB(255, 0, 0)
+end)
+
+Home:AddLabel("─────────────────────────")
+
 local userLabel = Home:AddLabel("👤 Display Name: " .. LocalPlayer.DisplayName)
 userLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 
@@ -69,36 +79,11 @@ clockLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 local timePlayedLabel = Home:AddLabel("⏱️ Time in Game: 0d 0h 0m 0s")
 timePlayedLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 
-local versionLabel = Home:AddLabel("VERSION = 4.2")
-local fpsLabel = Home:AddLabel("FPS: --")
-local pingLabel = Home:AddLabel("MS: --")
-pcall(function()
-    versionLabel.TextSize = 28
-    versionLabel.Font = Enum.Font.GothamBold
-    versionLabel.TextColor3 = Color3.fromRGB(255, 50, 50)
-end)
+local fpsLabel = Home:AddLabel("🎮 FPS: --")
+fpsLabel.TextColor3 = Color3.fromRGB(0, 255, 150)
 
-local frameCount, fpsStart = 0, os.clock()
-RunService.RenderStepped:Connect(function()
-    frameCount = frameCount + 1
-    local now = os.clock()
-    if now - fpsStart >= 1 then
-        fpsLabel.Text = "FPS: " .. tostring(math.floor(frameCount / (now - fpsStart) + 0.5))
-        frameCount, fpsStart = 0, now
-    end
-end)
-task.spawn(function()
-    while task.wait(1) do
-        local pingText = "N/A"
-        pcall(function()
-            local network = game:GetService("Stats"):FindFirstChild("Network")
-            local serverStats = network and network:FindFirstChild("ServerStatsItem")
-            local dataPing = serverStats and serverStats:FindFirstChild("Data Ping")
-            if dataPing then pingText = dataPing:GetValueString() end
-        end)
-        pingLabel.Text = "MS: " .. tostring(pingText)
-    end
-end)
+local msLabel = Home:AddLabel("📡 Ping (MS): --")
+msLabel.TextColor3 = Color3.fromRGB(255, 200, 0)
 
 Home:AddLabel("─────────────────────────")
 
@@ -119,7 +104,6 @@ local colorDropdown = Home:AddDropdown("Select Color", function(selected)
     for _, opt in ipairs(colorOptions) do
         if opt.Name == selected then
             _G.VirexThemeColor = opt.Color
-            -- Try to update library main color if possible
             pcall(function()
                 window:SetMainColor(opt.Color)
             end)
@@ -137,7 +121,28 @@ for _, opt in ipairs(colorOptions) do
     colorDropdown:Add(opt.Name)
 end
 
--- Live Clock + Time Played updater
+-- FPS / MS calculation
+local fpsFrames, fpsTime = 0, 0
+local currentFPS = 0
+
+RunService.RenderStepped:Connect(function()
+    fpsFrames = fpsFrames + 1
+    fpsTime = fpsTime + RunService.RenderStepped:Wait()
+    if fpsTime >= 1 then
+        currentFPS = fpsFrames
+        fpsFrames = 0
+        fpsTime = 0
+    end
+end)
+
+local function getPing()
+    local ok, ping = pcall(function()
+        return LocalPlayer:GetNetworkPing() * 1000
+    end)
+    return ok and math.floor(ping) or 0
+end
+
+-- Live Clock + Time Played + FPS + MS updater
 task.spawn(function()
     while true do
         clockLabel.Text = "🕐 Current Time: " .. os.date("%H:%M:%S")
@@ -147,12 +152,14 @@ task.spawn(function()
         local mins = math.floor((elapsed % 3600) / 60)
         local secs = math.floor(elapsed % 60)
         timePlayedLabel.Text = string.format("⏱️ Time in Game: %dd %dh %dm %ds", days, hours, mins, secs)
+        fpsLabel.Text = "🎮 FPS: " .. tostring(currentFPS)
+        msLabel.Text = "📡 Ping (MS): " .. tostring(getPing())
         task.wait(1)
     end
 end)
 
 -- ============================================
--- FARM TAB
+-- FARM TAB (Rebirths dahil)
 -- ============================================
 local AutoFarm = window:AddTab("Farm")
 AutoFarm:AddLabel("Tools Farm")
@@ -208,171 +215,6 @@ AutoFarm:AddSwitch("🏋️ Weight", function(bool) _G.WeightOn = bool; if bool 
 AutoFarm:AddSwitch("💪 Pushups", function(bool) _G.PushupsOn = bool; if bool then manageTool("Pushups") end end)
 AutoFarm:AddSwitch("🤸 Handstands", function(bool) _G.HandstandsOn = bool; if bool then manageTool("Handstands") end end)
 AutoFarm:AddSwitch("🧘 Situps", function(bool) _G.SitupsOn = bool; if bool then manageTool("Situps") end end)
-
--- ============================================
--- REBIRTH CONTROLS (INSIDE FARM)
--- ============================================
-local rebirths = AutoFarm:AddFolder("🔄 Rebirth")
-local targetRebirthValue = 10
-
-rebirths:AddTextBox("🔢 Rebirth Target", function(text)
-    local newValue = tonumber(text)
-    if newValue and newValue > 0 then
-        targetRebirthValue = newValue
-        game:GetService("StarterGui"):SetCore("SendNotification", {
-            Title = "Updated Goal",
-            Text = "New goal: " .. tostring(targetRebirthValue) .. " rebirths",
-            Duration = 0
-        })
-    end
-end)
-
-local infiniteSwitch
-local targetSwitch = rebirths:AddSwitch("🔄 Auto Rebirth Target", function(bool)
-    _G.targetRebirthActive = bool
-    if bool then
-        if _G.infiniteRebirthActive and infiniteSwitch then
-            infiniteSwitch:Set(false)
-            _G.infiniteRebirthActive = false
-        end
-        spawn(function()
-            while _G.targetRebirthActive and wait(0.1) do
-                local currentRebirths = LocalPlayer.leaderstats.Rebirths.Value
-                if currentRebirths >= targetRebirthValue then
-                    targetSwitch:Set(false)
-                    _G.targetRebirthActive = false
-                    game:GetService("StarterGui"):SetCore("SendNotification", {
-                        Title = "Goal Reached",
-                        Text = "You Have Reached " .. tostring(targetRebirthValue) .. " rebirths",
-                        Duration = 5
-                    })
-                    break
-                end
-                ReplicatedStorage.rEvents.rebirthRemote:InvokeServer("rebirthRequest")
-            end
-        end)
-    end
-end, "automatic rebirth until reaching the goal")
-
-infiniteSwitch = rebirths:AddSwitch("♾️ Auto Rebirth (Infinitely)", function(bool)
-    _G.infiniteRebirthActive = bool
-    if bool then
-        if _G.targetRebirthActive and targetSwitch then
-            targetSwitch:Set(false)
-            _G.targetRebirthActive = false
-        end
-        spawn(function()
-            while _G.infiniteRebirthActive and wait(0.1) do
-                ReplicatedStorage.rEvents.rebirthRemote:InvokeServer("rebirthRequest")
-            end
-        end)
-    end
-end, "rebirth infinitely")
-
-local sizeSwitch = rebirths:AddSwitch("Auto Size 1📏", function(bool)
-    _G.autoSizeActive = bool
-    if bool then
-        spawn(function()
-            while _G.autoSizeActive and wait() do
-                ReplicatedStorage.rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 1)
-            end
-        end)
-    end
-end, "Size 1")
-
-local sizeSwitch2 = rebirths:AddSwitch("Auto Size 2📏", function(bool)
-    _G.autoSizeActive2 = bool
-    if bool then
-        spawn(function()
-            while _G.autoSizeActive2 and wait() do
-                ReplicatedStorage.rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 2)
-            end
-        end)
-    end
-end, "Size 2")
-
-local teleportSwitch = rebirths:AddSwitch("👑 Auto Teleport to Muscle King", function(bool)
-    _G.teleportActive = bool
-    if bool then
-        spawn(function()
-            while _G.teleportActive and wait() do
-                if LocalPlayer.Character then
-                    LocalPlayer.Character:MoveTo(Vector3.new(-8771, 85, -5830))
-                end
-            end
-        end)
-    end
-end, "Tp to Mk")
-
-local blockedFrames = {
-    "strengthFrame",
-    "durabilityFrame",
-    "agilityFrame",
-    "evilKarmaFrame",
-    "goodKarmaFrame",
-}
-
-local frameSwitch = rebirths:AddSwitch("👁️‍🗨️ Hide All Frames", function(bool)
-    if bool then
-        for _, name in ipairs(blockedFrames) do
-            local frame = ReplicatedStorage:FindFirstChild(name)
-            if frame and frame:IsA("GuiObject") then frame.Visible = false end
-        end
-        if not _G.frameMonitorConnection then
-            _G.frameMonitorConnection = ReplicatedStorage.ChildAdded:Connect(function(child)
-                for _, name in ipairs(blockedFrames) do
-                    if child.Name == name and child:IsA("GuiObject") then child.Visible = false end
-                end
-            end)
-        end
-    else
-        for _, name in ipairs(blockedFrames) do
-            local frame = ReplicatedStorage:FindFirstChild(name)
-            if frame and frame:IsA("GuiObject") then frame.Visible = true end
-        end
-        if _G.frameMonitorConnection then
-            _G.frameMonitorConnection:Disconnect()
-            _G.frameMonitorConnection = nil
-        end
-    end
-end)
-frameSwitch:Set(false)
-
-local selectedUltimate = nil
-local autoBuyActive = false
-local ultimateRemote = ReplicatedStorage:WaitForChild("rEvents"):WaitForChild("ultimatesRemote")
-
-local upgradeDropdown = rebirths:AddDropdown("📦 Select Ultimate", function(choice)
-    selectedUltimate = choice
-end)
-
-local items = {
-    "RepSpeed", "PetSlot", "ItemCapacity", "DailySpin",
-    "ChestRewards", "QuestRewards", "MuscleMind", "JungleSwift",
-    "InfernalHealth", "GalaxyGains", "DemonDamage", "GoldenRebirth"
-}
-
-for _, itemName in ipairs(items) do
-    upgradeDropdown:Add(itemName)
-end
-
-rebirths:AddSwitch("🔄 Auto Buy Selected", function(state)
-    autoBuyActive = state
-    if autoBuyActive then
-        task.spawn(function()
-            while autoBuyActive do
-                if selectedUltimate then
-                    pcall(function()
-                        ultimateRemote:InvokeServer("upgradeUltimate", selectedUltimate)
-                    end)
-                end
-                task.wait(0.5)
-            end
-        end)
-    end
-end)
-
-
 
 AutoFarm:AddLabel("----------------------------")
 AutoFarm:AddLabel("⚡ OP Tools")
@@ -623,6 +465,171 @@ local FrostFolder = AutoFarm:AddFolder("❄️ Frost Gym")
 createGymFarm(FrostFolder, "🏋️ Auto Frost Lift", CFrame.new(-2917.62, 42.60, -211.29), "rep")
 createGymFarm(FrostFolder, "💪 Auto Frost Bench Press", CFrame.new(-3022.97, 41.31, -197.51), "rep")
 createGymFarm(FrostFolder, "🦵 Auto Frost Squat", CFrame.new(-2720.66, 27.85, -590.72), "rep")
+
+-- ============================================
+-- REBIRTHS (Farm içine taşındı)
+-- ============================================
+AutoFarm:AddLabel("----------------------------")
+AutoFarm:AddLabel("🔄 REBIRTHS")
+
+local targetRebirthValue = 10
+
+AutoFarm:AddTextBox("🔢 Rebirth Target", function(text)
+    local newValue = tonumber(text)
+    if newValue and newValue > 0 then
+        targetRebirthValue = newValue
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = "Updated Goal",
+            Text = "New goal: " .. tostring(targetRebirthValue) .. " rebirths",
+            Duration = 0
+        })
+    end
+end)
+
+local infiniteSwitch
+local targetSwitch = AutoFarm:AddSwitch("🔄 Auto Rebirth Target", function(bool)
+    _G.targetRebirthActive = bool
+    if bool then
+        if _G.infiniteRebirthActive and infiniteSwitch then
+            infiniteSwitch:Set(false)
+            _G.infiniteRebirthActive = false
+        end
+        spawn(function()
+            while _G.targetRebirthActive and wait(0.1) do
+                local currentRebirths = LocalPlayer.leaderstats.Rebirths.Value
+                if currentRebirths >= targetRebirthValue then
+                    targetSwitch:Set(false)
+                    _G.targetRebirthActive = false
+                    game:GetService("StarterGui"):SetCore("SendNotification", {
+                        Title = "Goal Reached",
+                        Text = "You Have Reached " .. tostring(targetRebirthValue) .. " rebirths",
+                        Duration = 5
+                    })
+                    break
+                end
+                ReplicatedStorage.rEvents.rebirthRemote:InvokeServer("rebirthRequest")
+            end
+        end)
+    end
+end, "automatic rebirth until reaching the goal")
+
+infiniteSwitch = AutoFarm:AddSwitch("♾️ Auto Rebirth (Infinitely)", function(bool)
+    _G.infiniteRebirthActive = bool
+    if bool then
+        if _G.targetRebirthActive and targetSwitch then
+            targetSwitch:Set(false)
+            _G.targetRebirthActive = false
+        end
+        spawn(function()
+            while _G.infiniteRebirthActive and wait(0.1) do
+                ReplicatedStorage.rEvents.rebirthRemote:InvokeServer("rebirthRequest")
+            end
+        end)
+    end
+end, "rebirth infinitely")
+
+local sizeSwitch = AutoFarm:AddSwitch("Auto Size 1📏", function(bool)
+    _G.autoSizeActive = bool
+    if bool then
+        spawn(function()
+            while _G.autoSizeActive and wait() do
+                ReplicatedStorage.rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 1)
+            end
+        end)
+    end
+end, "Size 1")
+
+local sizeSwitch2 = AutoFarm:AddSwitch("Auto Size 2📏", function(bool)
+    _G.autoSizeActive2 = bool
+    if bool then
+        spawn(function()
+            while _G.autoSizeActive2 and wait() do
+                ReplicatedStorage.rEvents.changeSpeedSizeRemote:InvokeServer("changeSize", 2)
+            end
+        end)
+    end
+end, "Size 2")
+
+local teleportSwitch = AutoFarm:AddSwitch("👑 Auto Teleport to Muscle King", function(bool)
+    _G.teleportActive = bool
+    if bool then
+        spawn(function()
+            while _G.teleportActive and wait() do
+                if LocalPlayer.Character then
+                    LocalPlayer.Character:MoveTo(Vector3.new(-8771, 85, -5830))
+                end
+            end
+        end)
+    end
+end, "Tp to Mk")
+
+local blockedFrames = {
+    "strengthFrame",
+    "durabilityFrame",
+    "agilityFrame",
+    "evilKarmaFrame",
+    "goodKarmaFrame",
+}
+
+local frameSwitch = AutoFarm:AddSwitch("👁️‍🗨️ Hide All Frames", function(bool)
+    if bool then
+        for _, name in ipairs(blockedFrames) do
+            local frame = ReplicatedStorage:FindFirstChild(name)
+            if frame and frame:IsA("GuiObject") then frame.Visible = false end
+        end
+        if not _G.frameMonitorConnection then
+            _G.frameMonitorConnection = ReplicatedStorage.ChildAdded:Connect(function(child)
+                for _, name in ipairs(blockedFrames) do
+                    if child.Name == name and child:IsA("GuiObject") then child.Visible = false end
+                end
+            end)
+        end
+    else
+        for _, name in ipairs(blockedFrames) do
+            local frame = ReplicatedStorage:FindFirstChild(name)
+            if frame and frame:IsA("GuiObject") then frame.Visible = true end
+        end
+        if _G.frameMonitorConnection then
+            _G.frameMonitorConnection:Disconnect()
+            _G.frameMonitorConnection = nil
+        end
+    end
+end)
+frameSwitch:Set(false)
+
+local selectedUltimate = nil
+local autoBuyActive = false
+local ultimateRemote = ReplicatedStorage:WaitForChild("rEvents"):WaitForChild("ultimatesRemote")
+
+local upgradeDropdown = AutoFarm:AddDropdown("📦 Select Ultimate", function(choice)
+    selectedUltimate = choice
+end)
+
+local items = {
+    "RepSpeed", "PetSlot", "ItemCapacity", "DailySpin",
+    "ChestRewards", "QuestRewards", "MuscleMind", "JungleSwift",
+    "InfernalHealth", "GalaxyGains", "DemonDamage", "GoldenRebirth"
+}
+
+for _, itemName in ipairs(items) do
+    upgradeDropdown:Add(itemName)
+end
+
+AutoFarm:AddSwitch("🔄 Auto Buy Selected", function(state)
+    autoBuyActive = state
+    if autoBuyActive then
+        task.spawn(function()
+            while autoBuyActive do
+                if selectedUltimate then
+                    pcall(function()
+                        ultimateRemote:InvokeServer("upgradeUltimate", selectedUltimate)
+                    end)
+                end
+                task.wait(0.5)
+            end
+        end)
+    end
+end)
 
 -- ============================================
 -- KILL TAB
@@ -1554,40 +1561,16 @@ Rock:AddSwitch("👊 Start Rock V2 Farm", function(Value)
 end)
 
 -- ============================================
--- BOSS TAB
+-- BOSS TAB (DÜZELTİLDİ)
 -- ============================================
-local Boss = window:AddTab("Christmas")
-Boss:AddLabel("🎄 Christmas Boss Farming:")
+local Boss = window:AddTab("Boss")
+Boss:AddLabel("👹 Boss Farming:")
 Boss.StatusLabel = Boss:AddLabel("Status: Waiting for Boss")
 Boss.BossLabel = Boss:AddLabel("Boss: None")
 Boss.HealthLabel = Boss:AddLabel("Health: 0 / 0")
 Boss.NextBossLabel = Boss:AddLabel("Next Boss: N/A")
-Boss.DamageLabel = Boss:AddLabel("Total Damage: 0")
-Boss.Data = Boss.Data or {}
-Boss.Data.SelectedBoss = Boss.Data.SelectedBoss or "Cookie Crusher"
-Boss.Data.TotalDamage = Boss.Data.TotalDamage or 0
-Boss.Data.LastObservedHealth = nil
-
-local bossNames = {
-    "Cookie Crusher",
-    "Frostfang Yeti",
-    "Peppermint Commander",
-    "Krampus Warlord",
-    "North Star Titan"
-}
-local bossDropdown = Boss:AddDropdown("🎅 Select Boss", function(name)
-    Boss.Data.SelectedBoss = name
-    Boss.Data.LastObservedHealth = nil
-    Boss.Data.TotalDamage = 0
-    Boss.DamageLabel.Text = "Total Damage: 0"
-    Boss.StatusLabel.Text = "Selected: " .. name
-end)
-for _, name in ipairs(bossNames) do bossDropdown:Add(name) end
 
 Boss.Data = {
-    SelectedBoss = "Cookie Crusher",
-    TotalDamage = 0,
-    LastObservedHealth = nil,
     Running = false,
     Generation = 0,
     ContinueTraining = true,
@@ -1615,20 +1598,15 @@ end
 local function findActiveBoss()
     local model, stats, health, maxHealth, hitbox
     pcall(function()
-        local function isSelectedBoss(candidate)
-            if not candidate or not candidate:IsA("Model") then return false end
-            local display = candidate:GetAttribute("BossDisplayName") or candidate.Name
-            return display == Boss.Data.SelectedBoss or candidate.Name == Boss.Data.SelectedBoss
-        end
         for _, candidate in ipairs(CollectionService:GetTagged("BossEventBoss")) do
-            if candidate:IsDescendantOf(workspace) and isSelectedBoss(candidate) then model = candidate; break end
+            if candidate:IsA("Model") and candidate:IsDescendantOf(workspace) then model = candidate; break end
         end
         if not model then
             local events = workspace:FindFirstChild("Events")
             local bossFolder = events and (events:FindFirstChild("BossEvent") or events:FindFirstChild("BossArena"))
             if bossFolder then
                 for _, candidate in ipairs(bossFolder:GetDescendants()) do
-                    if isSelectedBoss(candidate) then
+                    if candidate:IsA("Model") then
                         local hasHitbox = candidate:FindFirstChild("BossDamageHitbox", true)
                         local hasTag = CollectionService:HasTag(candidate, "BossEventBoss")
                         if hasHitbox or hasTag then model = candidate; break end
@@ -1769,15 +1747,7 @@ task.spawn(function()
             local model, health, maxHealth, hitbox = findActiveBoss()
             if model then
                 Boss.BossLabel.Text = "Boss: " .. (workspace:GetAttribute("BossDisplayName") or model.Name)
-                local currentHealth = health and health.Value or 0
-                if typeof(currentHealth) == "number" then
-                    if Boss.Data.LastObservedHealth and currentHealth < Boss.Data.LastObservedHealth then
-                        Boss.Data.TotalDamage = Boss.Data.TotalDamage + (Boss.Data.LastObservedHealth - currentHealth)
-                    end
-                    Boss.Data.LastObservedHealth = currentHealth
-                end
-                Boss.HealthLabel.Text = "Health: " .. formatNumberBoss(currentHealth) .. " / " .. formatNumberBoss(maxHealth and maxHealth.Value or 0)
-                Boss.DamageLabel.Text = "Total Damage: " .. formatNumberBoss(Boss.Data.TotalDamage)
+                Boss.HealthLabel.Text = "Health: " .. formatNumberBoss(health and health.Value or 0) .. " / " .. formatNumberBoss(maxHealth and maxHealth.Value or 0)
                 Boss.NextBossLabel.Text = "Next Boss: Current boss active"
             else
                 Boss.BossLabel.Text = "Boss: None"
@@ -1795,7 +1765,7 @@ task.spawn(function()
     end
 end)
 
-Boss.AutoFarmSwitch = Boss:AddSwitch("🎯 Auto Kill Selected Boss", function(state)
+Boss.AutoFarmSwitch = Boss:AddSwitch("Auto Farm Boss", function(state)
     Boss.Data.Running = state
     Boss.Data.Generation = Boss.Data.Generation + 1
     if not state then Boss.StatusLabel.Text = "Status: Disabled"; return end
@@ -1835,6 +1805,199 @@ Boss.AutoFarmSwitch = Boss:AddSwitch("🎯 Auto Kill Selected Boss", function(st
 end)
 
 -- ============================================
+-- CHRISTMAS TAB
+-- ============================================
+local Christmas = window:AddTab("Christmas")
+
+Christmas:AddLabel("🎄 CHRISTMAS BOSS FARM 🎄")
+
+local christmasBosses = {
+    "Cookie Crusher",
+    "Frostfang Yeti",
+    "Peppermint Commander",
+    "Krampus Warlord",
+    "North Star Titan"
+}
+
+local selectedChristmasBoss = nil
+local autoKillChristmasBoss = false
+local christmasTotalDamage = 0
+local christmasDamageConnection = nil
+
+local christmasBossDropdown = Christmas:AddDropdown("🎯 Select Boss", function(selected)
+    selectedChristmasBoss = selected
+end)
+for _, bossName in ipairs(christmasBosses) do
+    christmasBossDropdown:Add(bossName)
+end
+
+local christmasStatus = Christmas:AddLabel("Status: Idle")
+christmasStatus.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+local christmasBossHealth = Christmas:AddLabel("Boss Health: -- / --")
+christmasBossHealth.TextColor3 = Color3.fromRGB(255, 80, 80)
+
+local christmasDamageLabel = Christmas:AddLabel("Total Damage Dealt: 0")
+christmasDamageLabel.TextColor3 = Color3.fromRGB(255, 215, 0)
+
+Christmas:AddButton("🔄 Reset Damage Counter", function()
+    christmasTotalDamage = 0
+    christmasDamageLabel.Text = "Total Damage Dealt: 0"
+end)
+
+-- Christmas boss bulma fonksiyonu
+local function findChristmasBoss(bossName)
+    local foundModel, foundHealth, foundMaxHealth, foundHitbox = nil, nil, nil, nil
+    pcall(function()
+        -- Tüm workspace'i tara
+        for _, descendant in ipairs(workspace:GetDescendants()) do
+            if descendant:IsA("Model") and descendant.Name:find(bossName) then
+                foundModel = descendant
+                break
+            end
+        end
+        -- Alternatif: CollectionService tag
+        if not foundModel then
+            for _, candidate in ipairs(CollectionService:GetTagged("BossEventBoss")) do
+                if candidate:IsA("Model") and candidate:IsDescendantOf(workspace) then
+                    if candidate.Name:find(bossName) or (candidate:GetAttribute("BossDisplayName") or ""):find(bossName) then
+                        foundModel = candidate
+                        break
+                    end
+                end
+            end
+        end
+        -- Alternatif: Events folder
+        if not foundModel then
+            local events = workspace:FindFirstChild("Events")
+            if events then
+                for _, candidate in ipairs(events:GetDescendants()) do
+                    if candidate:IsA("Model") and candidate.Name:find(bossName) then
+                        foundModel = candidate
+                        break
+                    end
+                end
+            end
+        end
+        if foundModel then
+            local stats = foundModel:FindFirstChild("stats") or foundModel:FindFirstChild("Stats")
+            foundHealth = stats and (stats:FindFirstChild("Health") or stats:FindFirstChild("HP"))
+            foundMaxHealth = stats and (stats:FindFirstChild("MaxHealth") or stats:FindFirstChild("MaxHP"))
+            foundHitbox = foundModel:FindFirstChild("BossDamageHitbox", true) or foundModel:FindFirstChild("HumanoidRootPart", true) or foundModel:FindFirstChild("Head", true)
+        end
+    end)
+    return foundModel, foundHealth, foundMaxHealth, foundHitbox
+end
+
+-- Christmas boss auto kill
+Christmas:AddSwitch("⚔️ Auto Kill Selected Boss", function(state)
+    autoKillChristmasBoss = state
+    if not state then
+        christmasStatus.Text = "Status: Idle"
+        if christmasDamageConnection then
+            christmasDamageConnection:Disconnect()
+            christmasDamageConnection = nil
+        end
+        return
+    end
+
+    if not selectedChristmasBoss then
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = "Christmas",
+            Text = "Please select a boss first!",
+            Duration = 3
+        })
+        autoKillChristmasBoss = false
+        return
+    end
+
+    christmasStatus.Text = "Status: Searching for " .. selectedChristmasBoss
+
+    task.spawn(function()
+        while autoKillChristmasBoss do
+            local model, health, maxHealth, hitbox = findChristmasBoss(selectedChristmasBoss)
+            if model and hitbox then
+                local character = LocalPlayer.Character
+                local root = character and character:FindFirstChild("HumanoidRootPart")
+                local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+                if root and humanoid and humanoid.Health > 0 then
+                    -- Boss'un kafasına ışınlan
+                    local headPos
+                    local head = model:FindFirstChild("Head", true) or model:FindFirstChild("head", true)
+                    if head and head:IsA("BasePart") then
+                        headPos = head.Position
+                    elseif head and head:IsA("Bone") then
+                        headPos = head.WorldPosition
+                    else
+                        headPos = hitbox.Position + Vector3.new(0, hitbox.Size.Y * 0.5, 0)
+                    end
+
+                    -- Kafanın biraz üstüne/arkasına ışınlan
+                    local teleportPos = headPos + Vector3.new(0, 3, 0)
+                    pcall(function()
+                        root.CFrame = CFrame.lookAt(teleportPos, headPos)
+                        root.AssemblyLinearVelocity = Vector3.zero
+                    end)
+
+                    -- Punch tool'u equip et
+                    local punch = character:FindFirstChild("Punch") or LocalPlayer.Backpack:FindFirstChild("Punch")
+                    if punch then
+                        if punch.Parent ~= character then
+                            pcall(function() humanoid:EquipTool(punch) end)
+                        end
+                        if punch:FindFirstChild("attackTime") then
+                            punch.attackTime.Value = 0
+                        end
+                    end
+
+                    -- Yumruk at
+                    local leftHand = character:FindFirstChild("LeftHand")
+                    local rightHand = character:FindFirstChild("RightHand")
+                    if leftHand and rightHand and hitbox then
+                        pcall(function()
+                            firetouchinterest(hitbox, leftHand, 0)
+                            firetouchinterest(hitbox, leftHand, 1)
+                            firetouchinterest(hitbox, rightHand, 0)
+                            firetouchinterest(hitbox, rightHand, 1)
+                        end)
+                    end
+
+                    pcall(function()
+                        LocalPlayer.muscleEvent:FireServer("punch", "leftHand")
+                        LocalPlayer.muscleEvent:FireServer("punch", "rightHand")
+                        if punch then punch:Activate() end
+                    end)
+
+                    -- Health güncelle
+                    local curHealth = health and health.Value or 0
+                    local curMaxHealth = maxHealth and maxHealth.Value or 0
+                    christmasBossHealth.Text = "Boss Health: " .. formatNumberBoss(curHealth) .. " / " .. formatNumberBoss(curMaxHealth)
+                    christmasStatus.Text = "Status: Fighting " .. selectedChristmasBoss
+
+                    -- Damage tracking (health düşüşünü takip et)
+                    if not christmasDamageConnection and health then
+                        local lastHealth = health.Value
+                        christmasDamageConnection = health:GetPropertyChangedSignal("Value"):Connect(function()
+                            local diff = lastHealth - health.Value
+                            if diff > 0 then
+                                christmasTotalDamage = christmasTotalDamage + diff
+                                christmasDamageLabel.Text = "Total Damage Dealt: " .. formatNumberBoss(christmasTotalDamage)
+                            end
+                            lastHealth = health.Value
+                        end)
+                    end
+                end
+            else
+                christmasStatus.Text = "Status: Waiting for " .. selectedChristmasBoss
+                christmasBossHealth.Text = "Boss Health: -- / --"
+            end
+            task.wait(0.05)
+        end
+    end)
+end)
+
+-- ============================================
 -- FAST FARM TAB
 -- ============================================
 local FastFarming = window:AddTab("Fast Farm")
@@ -1857,6 +2020,16 @@ local strengthStartTime = 0
 local strengthTotalTime = 0
 local strengthGained = 0
 local lastStrength = strengthStat.Value
+
+local function formatNumber(num)
+    if num >= 1e18 then return string.format("%.2fQi", num/1e18) end
+    if num >= 1e15 then return string.format("%.2fQa", num/1e15) end
+    if num >= 1e12 then return string.format("%.2fT", num/1e12) end
+    if num >= 1e9 then return string.format("%.2fB", num/1e9) end
+    if num >= 1e6 then return string.format("%.2fM", num/1e6) end
+    if num >= 1e3 then return string.format("%.2fK", num/1e3) end
+    return string.format("%.0f", num)
+end
 
 FastFarming:AddLabel("👑 Fast Rebirth")
 local rebStatus = FastFarming:AddLabel("Status: Inactive"); rebStatus.TextColor3 = Color3.fromRGB(255, 80, 80)
@@ -2253,85 +2426,105 @@ task.spawn(function()
 end)
 
 -- ============================================
--- LIVE STATS TAB
+-- LIVE STATS TAB (YENİ)
 -- ============================================
 local LiveStats = window:AddTab("Live Stats")
-LiveStats:AddLabel("📈 Session gains since this script started")
-local liveStatsStarted = os.clock()
-local liveStatRows = {}
-local trackedStatNames = {
-    "Strength", "Durability", "Agility", "Rebirths", "Kills",
-    "GoodKills", "BadKills", "GoodKarma", "EvilKarma",
-    "goodKarma", "evilKarma", "Speed", "WalkSpeed",
-    "customSpeed", "customSize", "muscleKingTime", "Gems"
+
+LiveStats:AddLabel("📊 LIVE STATS (Senin İstatistiklerin)")
+
+local liveStrength = LiveStats:AddLabel("💪 Strength: 0")
+local liveRebirths = LiveStats:AddLabel("🪽 Rebirths: 0")
+local liveDurability = LiveStats:AddLabel("👊 Durability: 0")
+local liveAgility = LiveStats:AddLabel("⚡ Agility: 0")
+local liveSpeed = LiveStats:AddLabel("🏃 Speed: 0")
+local liveGems = LiveStats:AddLabel("💎 Gems: 0")
+local liveKills = LiveStats:AddLabel("🔪 Kills: 0")
+local liveGoodKarma = LiveStats:AddLabel("😇 Good Karma: 0")
+local liveBadKarma = LiveStats:AddLabel("😈 Bad Karma: 0")
+local liveGoodKills = LiveStats:AddLabel("✅ Good Kills: 0")
+local liveBadKills = LiveStats:AddLabel("❌ Bad Kills: 0")
+local liveSize = LiveStats:AddLabel("📏 Size: 0")
+local liveMuscleKingTime = LiveStats:AddLabel("🕣 Muscle King Time: 0")
+local liveFPS = LiveStats:AddLabel("🎮 FPS: 0")
+local liveMS = LiveStats:AddLabel("📡 Ping (MS): 0")
+
+-- Can değerlerini takip et
+local liveValues = {
+    Strength = 0,
+    Rebirths = 0,
+    Durability = 0,
+    Agility = 0,
+    Speed = 0,
+    Gems = 0,
+    Kills = 0,
+    GoodKarma = 0,
+    BadKarma = 0,
+    GoodKills = 0,
+    BadKills = 0,
+    Size = 0,
+    MuscleKingTime = 0
 }
-local liveStatInitial = {}
 
-local function readLiveStat(name)
-    if name == "Speed" or name == "WalkSpeed" then
-        local character = LocalPlayer.Character
-        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-        if humanoid then return humanoid.WalkSpeed end
-    end
-    local sources = {LocalPlayer:FindFirstChild("leaderstats"), LocalPlayer}
-    for _, source in ipairs(sources) do
-        local value = source and source:FindFirstChild(name)
-        if value and (value:IsA("IntValue") or value:IsA("NumberValue")) then
-            return value.Value
-        end
-    end
-    return nil
-end
-
-for _, statName in ipairs(trackedStatNames) do
-    local value = readLiveStat(statName)
-    if value ~= nil then
-        liveStatInitial[statName] = value
-        liveStatRows[statName] = LiveStats:AddLabel(statName .. ": " .. tostring(value) .. " | Gained: 0")
-    end
-end
-
-local liveRuntimeLabel = LiveStats:AddLabel("Session: 0d 0h 0m 0s")
 task.spawn(function()
-    while task.wait(1) do
-        local elapsed = os.clock() - liveStatsStarted
-        liveRuntimeLabel.Text = string.format("Session: %dd %dh %dm %ds",
-            math.floor(elapsed / 86400), math.floor((elapsed % 86400) / 3600),
-            math.floor((elapsed % 3600) / 60), math.floor(elapsed % 60))
-        local discovered = {}
-        local sources = {LocalPlayer:FindFirstChild("leaderstats"), LocalPlayer}
-        for _, source in ipairs(sources) do
-            if source then
-                for _, value in ipairs(source:GetChildren()) do
-                    if (value:IsA("IntValue") or value:IsA("NumberValue")) then
-                        local statName = value.Name
-                        local current = value.Value
-                        discovered[statName] = current
-                        if liveStatInitial[statName] == nil then
-                            liveStatInitial[statName] = current
-                            liveStatRows[statName] = LiveStats:AddLabel("")
-                        end
-                        local gained = current - liveStatInitial[statName]
-                        local row = liveStatRows[statName]
-                        if row then row.Text = statName .. ": " .. tostring(current) .. " | Gained: " .. tostring(gained) end
-                    end
-                end
+    while true do
+        local ls = LocalPlayer:FindFirstChild("leaderstats")
+        if ls then
+            if ls:FindFirstChild("Strength") then
+                liveValues.Strength = ls.Strength.Value
+                liveStrength.Text = "💪 Strength: " .. formatNumber(liveValues.Strength)
+            end
+            if ls:FindFirstChild("Rebirths") then
+                liveValues.Rebirths = ls.Rebirths.Value
+                liveRebirths.Text = "🪽 Rebirths: " .. formatNumber(liveValues.Rebirths)
+            end
+            if ls:FindFirstChild("Kills") then
+                liveValues.Kills = ls.Kills.Value
+                liveKills.Text = "🔪 Kills: " .. formatNumber(liveValues.Kills)
             end
         end
-        for _, statName in ipairs(trackedStatNames) do
-            if discovered[statName] == nil then
-                local current = readLiveStat(statName)
-                if current ~= nil then
-                    if liveStatInitial[statName] == nil then
-                        liveStatInitial[statName] = current
-                        liveStatRows[statName] = LiveStats:AddLabel("")
-                    end
-                    local gained = current - liveStatInitial[statName]
-                    local row = liveStatRows[statName]
-                    if row then row.Text = statName .. ": " .. tostring(current) .. " | Gained: " .. tostring(gained) end
-                end
-            end
+        if LocalPlayer:FindFirstChild("Durability") then
+            liveValues.Durability = LocalPlayer.Durability.Value
+            liveDurability.Text = "👊 Durability: " .. formatNumber(liveValues.Durability)
         end
+        if LocalPlayer:FindFirstChild("Agility") then
+            liveValues.Agility = LocalPlayer.Agility.Value
+            liveAgility.Text = "⚡ Agility: " .. formatNumber(liveValues.Agility)
+        end
+        if LocalPlayer:FindFirstChild("customSpeed") then
+            liveValues.Speed = LocalPlayer.customSpeed.Value
+            liveSpeed.Text = "🏃 Speed: " .. formatNumber(liveValues.Speed)
+        end
+        if LocalPlayer:FindFirstChild("Gems") then
+            liveValues.Gems = LocalPlayer.Gems.Value
+            liveGems.Text = "💎 Gems: " .. formatNumber(liveValues.Gems)
+        end
+        if LocalPlayer:FindFirstChild("goodKarma") then
+            liveValues.GoodKarma = LocalPlayer.goodKarma.Value
+            liveGoodKarma.Text = "😇 Good Karma: " .. formatNumber(liveValues.GoodKarma)
+        end
+        if LocalPlayer:FindFirstChild("evilKarma") then
+            liveValues.BadKarma = LocalPlayer.evilKarma.Value
+            liveBadKarma.Text = "😈 Bad Karma: " .. formatNumber(liveValues.BadKarma)
+        end
+        if LocalPlayer:FindFirstChild("goodKills") then
+            liveValues.GoodKills = LocalPlayer.goodKills.Value
+            liveGoodKills.Text = "✅ Good Kills: " .. formatNumber(liveValues.GoodKills)
+        end
+        if LocalPlayer:FindFirstChild("badKills") then
+            liveValues.BadKills = LocalPlayer.badKills.Value
+            liveBadKills.Text = "❌ Bad Kills: " .. formatNumber(liveValues.BadKills)
+        end
+        if LocalPlayer:FindFirstChild("customSize") then
+            liveValues.Size = LocalPlayer.customSize.Value
+            liveSize.Text = "📏 Size: " .. formatNumber(liveValues.Size)
+        end
+        if LocalPlayer:FindFirstChild("muscleKingTime") then
+            liveValues.MuscleKingTime = LocalPlayer.muscleKingTime.Value
+            liveMuscleKingTime.Text = "🕣 Muscle King Time: " .. formatNumber(liveValues.MuscleKingTime)
+        end
+        liveFPS.Text = "🎮 FPS: " .. tostring(currentFPS)
+        liveMS.Text = "📡 Ping (MS): " .. tostring(getPing())
+        task.wait(0.5)
     end
 end)
 
@@ -2361,95 +2554,9 @@ teleport:AddButton("🏜️ Brawl Desert", function() tp(Vector3.new(960, 17, -7
 teleport:AddButton("🌋 Brawl Lava", function() tp(Vector3.new(4471, 119, -8836), "Brawl Lava") end)
 
 -- ============================================
--- MISC TAB
+-- MISC TAB (Anti AFK dahil)
 -- ============================================
 local Misc = window:AddTab("Misc")
-
--- RED ANTI-AFK STATUS PANEL
-local antiAfkGui = Instance.new("ScreenGui")
-antiAfkGui.Name = "VirexAntiAfk"
-antiAfkGui.ResetOnSpawn = false
-antiAfkGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
-
-local antiAfkFrame = Instance.new("Frame")
-antiAfkFrame.Name = "Panel"
-antiAfkFrame.Size = UDim2.new(0, 230, 0, 112)
-antiAfkFrame.Position = UDim2.new(1, -245, 0, 90)
-antiAfkFrame.BackgroundColor3 = Color3.fromRGB(35, 0, 0)
-antiAfkFrame.BorderSizePixel = 0
-antiAfkFrame.Parent = antiAfkGui
-local antiAfkCorner = Instance.new("UICorner")
-antiAfkCorner.CornerRadius = UDim.new(0, 8)
-antiAfkCorner.Parent = antiAfkFrame
-local antiAfkStroke = Instance.new("UIStroke")
-antiAfkStroke.Color = Color3.fromRGB(255, 35, 35)
-antiAfkStroke.Thickness = 2
-antiAfkStroke.Parent = antiAfkFrame
-
-local function makeAntiAfkLabel(text, y, size)
-    local label = Instance.new("TextLabel")
-    label.BackgroundTransparency = 1
-    label.Position = UDim2.new(0, 10, 0, y)
-    label.Size = UDim2.new(1, -20, 0, 20)
-    label.Font = Enum.Font.GothamBold
-    label.TextSize = size or 13
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.TextColor3 = Color3.fromRGB(255, 255, 255)
-    label.Text = text
-    label.Parent = antiAfkFrame
-    return label
-end
-local antiAfkTitle = makeAntiAfkLabel("VIREX  |  ANTI-AFK", 7, 14)
-antiAfkTitle.TextColor3 = Color3.fromRGB(255, 65, 65)
-local antiAfkTime = makeAntiAfkLabel("Time: 00:00:00", 34)
-local antiAfkPing = makeAntiAfkLabel("MS: --", 57)
-local antiAfkFps = makeAntiAfkLabel("FPS: --", 80)
-
-local antiAfkEnabled = false
-local antiAfkStarted = joinTime
-local antiAfkLastClick = os.clock()
-local antiAfkFrameCount, antiAfkFpsStart, antiAfkFpsValue = 0, os.clock(), 0
-RunService.RenderStepped:Connect(function()
-    antiAfkFrameCount = antiAfkFrameCount + 1
-    local now = os.clock()
-    if now - antiAfkFpsStart >= 1 then
-        antiAfkFpsValue = math.floor(antiAfkFrameCount / (now - antiAfkFpsStart) + 0.5)
-        antiAfkFrameCount, antiAfkFpsStart = 0, now
-    end
-end)
-
-Misc:AddSwitch("🔴 Anti-AFK (10 min)", function(state)
-    antiAfkEnabled = state
-    if not state then return end
-    antiAfkLastClick = os.clock()
-    task.spawn(function()
-        while antiAfkEnabled do
-            local elapsed = os.clock() - antiAfkStarted
-            antiAfkTime.Text = string.format("Time: %02d:%02d:%02d",
-                math.floor(elapsed / 3600), math.floor((elapsed % 3600) / 60), math.floor(elapsed % 60))
-            antiAfkFps.Text = "FPS: " .. tostring(antiAfkFpsValue)
-            local pingValue = "N/A"
-            pcall(function()
-                local network = game:GetService("Stats"):FindFirstChild("Network")
-                local serverStats = network and network:FindFirstChild("ServerStatsItem")
-                local dataPing = serverStats and serverStats:FindFirstChild("Data Ping")
-                if dataPing then pingValue = dataPing:GetValueString() end
-            end)
-            antiAfkPing.Text = "MS: " .. tostring(pingValue)
-
-            if os.clock() - antiAfkLastClick >= 600 then
-                antiAfkLastClick = os.clock()
-                pcall(function()
-                    local mouse = UserInputService:GetMouseLocation()
-                    VirtualInputManager:SendMouseButtonEvent(mouse.X, mouse.Y, 0, true, game, 0)
-                    task.wait(0.05)
-                    VirtualInputManager:SendMouseButtonEvent(mouse.X, mouse.Y, 0, false, game, 0)
-                end)
-            end
-            task.wait(1)
-        end
-    end)
-end)
 
 Misc:AddTextBox("⚡️ Set Speed", function(Value)
     local Speed = tonumber(Value)
@@ -2628,11 +2735,102 @@ UserInputService.JumpRequest:Connect(function()
 end)
 
 -- ============================================
--- CREDITS TAB (UPDATED)
+-- ANTI AFK (KIRMIZI UI)
+-- ============================================
+local AntiAFK = window:AddTab("Anti AFK")
+
+local antiAFKLabel = AntiAFK:AddLabel("🔴 ANTI AFK SİSTEMİ 🔴")
+pcall(function()
+    antiAFKLabel.TextSize = 22
+    antiAFKLabel.Font = Enum.Font.GothamBold
+    antiAFKLabel.TextColor3 = Color3.fromRGB(255, 0, 0)
+end)
+
+local antiAFKStatus = AntiAFK:AddLabel("Status: Inactive")
+antiAFKStatus.TextColor3 = Color3.fromRGB(255, 80, 80)
+
+local antiAFKTime = AntiAFK:AddLabel("⏱️ Time Played: 0d 0h 0m 0s")
+antiAFKTime.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+local antiAFKMS = AntiAFK:AddLabel("📡 Ping (MS): 0")
+antiAFKMS.TextColor3 = Color3.fromRGB(255, 200, 0)
+
+local antiAFKFPS = AntiAFK:AddLabel("🎮 FPS: 0")
+antiAFKFPS.TextColor3 = Color3.fromRGB(0, 255, 150)
+
+local antiAFKNextClick = AntiAFK:AddLabel("🖱️ Next Click: 10m 0s")
+antiAFKNextClick.TextColor3 = Color3.fromRGB(255, 150, 150)
+
+local antiAFKEnabled = false
+local lastClickTime = os.clock()
+local antiAFKStartTime = os.clock()
+
+-- Ekrana tıklama fonksiyonu
+local function simulateClick()
+    pcall(function()
+        VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 1)
+        task.wait(0.1)
+        VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 1)
+    end)
+    -- Alternatif: key press
+    pcall(function()
+        VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+        task.wait(0.05)
+        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+    end)
+    lastClickTime = os.clock()
+end
+
+AntiAFK:AddSwitch("🔴 Enable Anti AFK (10 dk'da bir tıklar)", function(state)
+    antiAFKEnabled = state
+    if state then
+        antiAFKStartTime = os.clock()
+        lastClickTime = os.clock()
+        antiAFKStatus.Text = "Status: Active"
+        antiAFKStatus.TextColor3 = Color3.fromRGB(0, 255, 100)
+        task.spawn(function()
+            while antiAFKEnabled do
+                local now = os.clock()
+                local elapsedSinceClick = now - lastClickTime
+                if elapsedSinceClick >= 600 then -- 10 dakika
+                    simulateClick()
+                end
+                task.wait(1)
+            end
+        end)
+    else
+        antiAFKStatus.Text = "Status: Inactive"
+        antiAFKStatus.TextColor3 = Color3.fromRGB(255, 80, 80)
+    end
+end)
+
+-- Anti AFK UI güncelleyici
+task.spawn(function()
+    while true do
+        if antiAFKEnabled then
+            local elapsed = os.clock() - antiAFKStartTime
+            antiAFKTime.Text = string.format("⏱️ Time Played: %dd %dh %dm %ds",
+                math.floor(elapsed / 86400),
+                math.floor((elapsed % 86400) / 3600),
+                math.floor((elapsed % 3600) / 60),
+                math.floor(elapsed % 60))
+
+            local nextIn = math.max(0, 600 - (os.clock() - lastClickTime))
+            antiAFKNextClick.Text = string.format("🖱️ Next Click: %dm %ds",
+                math.floor(nextIn / 60), math.floor(nextIn % 60))
+        end
+        antiAFKMS.Text = "📡 Ping (MS): " .. tostring(getPing())
+        antiAFKFPS.Text = "🎮 FPS: " .. tostring(currentFPS)
+        task.wait(1)
+    end
+end)
+
+-- ============================================
+-- CREDITS TAB
 -- ============================================
 local credits = window:AddTab("Credits")
 
-local titleLabel = credits:AddLabel("🔷 VIREX HUB V4 🔷")
+local titleLabel = credits:AddLabel("🔷 VIREX HUB V4.2 🔷")
 titleLabel.TextColor3 = Color3.fromRGB(50, 150, 255)
 pcall(function()
     titleLabel.TextSize = 22

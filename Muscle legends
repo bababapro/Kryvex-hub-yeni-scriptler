@@ -1767,7 +1767,21 @@ end)
 -- ============================================
 -- FAST FARM TAB
 -- ============================================
+-- ============================================
+-- FAST FARM TAB
+-- ============================================
 local FastFarming = window:AddTab("Fast Farm")
+
+-- Eksik olan formatNumber fonksiyonu eklendi
+local function formatNumber(num)
+    if num >= 1e18 then return string.format("%.2fQi", num/1e18) end
+    if num >= 1e15 then return string.format("%.2fQa", num/1e15) end
+    if num >= 1e12 then return string.format("%.2fT", num/1e12) end
+    if num >= 1e9 then return string.format("%.2fB", num/1e9) end
+    if num >= 1e6 then return string.format("%.2fM", num/1e6) end
+    if num >= 1e3 then return string.format("%.2fK", num/1e3) end
+    return string.format("%.0f", num)
+end
 
 local leaderstats = LocalPlayer:WaitForChild("leaderstats")
 local strengthStat = leaderstats:WaitForChild("Strength")
@@ -1795,10 +1809,13 @@ local rebStats = FastFarming:AddLabel("Rebirths: " .. formatNumber(rebirthsStat.
 local rebPace = FastFarming:AddLabel("Pace: -- / Min | -- / Hour | -- / Day | -- / Week")
 local rebAverage = FastFarming:AddLabel("Average: -- / Min | -- / Hour | -- / Day | -- / Week")
 
+-- FastStrengthToggle'ı önceden tanımla (nil referans hatasını önlemek için)
+local FastStrengthToggle
+
 local rebToggle = FastFarming:AddSwitch("⚡ Fast Rebirth", function(state)
     isRebirthActive = state
     if state then
-        if isStrengthActive then FastFarming.FastStrengthToggle:Set(false) end
+        if isStrengthActive and FastStrengthToggle then FastStrengthToggle:Set(false) end
         rebirthStartTime = os.clock()
         rebStatus.Text = "Status: Rebirthing..."; rebStatus.TextColor3 = Color3.fromRGB(80, 255, 120)
         task.spawn(function()
@@ -1854,7 +1871,7 @@ FastFarming:AddTextBox("...", function(inputText)
     if val and val > 0 then repSpeed = math.clamp(math.floor(val), 1, 1100) end
 end, {placeholder = "Enter reps/s (e.g. 462)"})
 
-FastFarming.FastStrengthToggle = FastFarming:AddSwitch("💪 Start Farm", function(state)
+FastStrengthToggle = FastFarming:AddSwitch("💪 Start Farm", function(state)
     isStrengthActive = state
     if state then
         if isRebirthActive then rebToggle:Set(false) end

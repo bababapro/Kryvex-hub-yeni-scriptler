@@ -1939,7 +1939,10 @@ FastFarming:AddLabel("This Tab Made By Henne ❤️")
 -- ============================================
 -- CHRISTMAS TAB (Düzeltilmiş)
 -- ============================================
-local Christmas = window:AddTab("Christmas")
+-- ============================================
+-- CHRISTMAS TAB
+-- ============================================
+local Christmas = window:AddTab("🎄 Christmas")
 
 Christmas:AddLabel("🎅 Christmas Bosses")
 Christmas:AddLabel("─────────────────────────")
@@ -1952,18 +1955,18 @@ local christmasBosses = {
     "North Star Titan"
 }
 
-local selectedChristmasBoss = nil
-local autoKillChristmasBoss = false
-local christmasBossConnection = nil
-local totalDamageDealt = 0
-local lastBossHealth = nil
+local selectedBoss = nil
+local autoKillActive = false
+local killConnection = nil
+local totalDamage = 0
+local lastHealth = nil
 
--- Status Labels
-local bossNameLabel = Christmas:AddLabel("Boss: None")
-bossNameLabel.TextColor3 = Color3.fromRGB(255, 200, 100)
+-- Labels
+local bossLabel = Christmas:AddLabel("Boss: None")
+bossLabel.TextColor3 = Color3.fromRGB(255, 200, 100)
 
-local bossHealthLabel = Christmas:AddLabel("Health: 0 / 0")
-bossHealthLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+local healthLabel = Christmas:AddLabel("Health: 0 / 0")
+healthLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
 
 local damageLabel = Christmas:AddLabel("Your Damage: 0")
 damageLabel.TextColor3 = Color3.fromRGB(100, 255, 150)
@@ -1973,186 +1976,180 @@ statusLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
 
 Christmas:AddLabel("─────────────────────────")
 
--- Boss seçme
-local bossDropdown = Christmas:AddDropdown("🎯 Select Boss", function(choice)
-    selectedChristmasBoss = choice
-    bossNameLabel.Text = "Boss: " .. choice
-    totalDamageDealt = 0
-    lastBossHealth = nil
+-- Boss Dropdown
+local bossDropdown = Christmas:AddDropdown("Select Boss", function(choice)
+    selectedBoss = choice
+    bossLabel.Text = "Boss: " .. choice
+    totalDamage = 0
+    lastHealth = nil
     damageLabel.Text = "Your Damage: 0"
     statusLabel.Text = "Status: Boss Selected"
 end)
 
-for _, bossName in ipairs(christmasBosses) do
-    bossDropdown:Add(bossName)
+for _, name in ipairs(christmasBosses) do
+    bossDropdown:Add(name)
 end
 
--- Yardımcı fonksiyonlar
-local function formatNumber(num)
-    if not num then return "0" end
-    if num >= 1e18 then return string.format("%.2fQi", num/1e18)
-    elseif num >= 1e15 then return string.format("%.2fQa", num/1e15)
-    elseif num >= 1e12 then return string.format("%.2fT", num/1e12)
-    elseif num >= 1e9 then return string.format("%.2fB", num/1e9)
-    elseif num >= 1e6 then return string.format("%.2fM", num/1e6)
-    elseif num >= 1e3 then return string.format("%.2fK", num/1e3)
-    else return string.format("%.0f", num) end
+-- Format number
+local function formatNum(n)
+    if not n then return "0" end
+    if n >= 1e12 then return string.format("%.2fT", n/1e12)
+    elseif n >= 1e9 then return string.format("%.2fB", n/1e9)
+    elseif n >= 1e6 then return string.format("%.2fM", n/1e6)
+    elseif n >= 1e3 then return string.format("%.2fK", n/1e3)
+    else return tostring(math.floor(n)) end
 end
 
-local function findChristmasBoss(bossName)
-    local found = nil
+-- Find the boss model
+local function findBoss(name)
+    local result = nil
     pcall(function()
-        -- Önce tag ile ara
+        -- Search by CollectionService tag
         for _, obj in ipairs(CollectionService:GetTagged("BossEventBoss")) do
             if obj:IsA("Model") and obj:IsDescendantOf(workspace) then
-                local displayName = workspace:GetAttribute("BossDisplayName") or obj.Name
-                if string.find(string.lower(displayName), string.lower(bossName)) or 
-                   string.find(string.lower(obj.Name), string.lower(bossName)) then
-                    found = obj
-                    break
+                local display = workspace:GetAttribute("BossDisplayName") or obj.Name
+                if string.find(string.lower(display), string.lower(name)) or string.find(string.lower(obj.Name), string.lower(name)) then
+                    result = obj
+                    return
                 end
             end
         end
-        -- Bulunamazsa isim ile ara
-        if not found then
-            for _, obj in ipairs(workspace:GetDescendants()) do
-                if obj:IsA("Model") and string.find(string.lower(obj.Name), string.lower(bossName)) then
-                    found = obj
-                    break
-                end
+        -- Fallback: search by name
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("Model") and string.find(string.lower(obj.Name), string.lower(name)) then
+                result = obj
+                return
             end
         end
     end)
-    return found
+    return result
 end
 
-local function getBossHealth(model)
-    local health, maxHealth = 0, 0
+-- Get boss head / hitbox
+local function getHead(model)
+    local head = model:FindFirstChild("Head", true) or model:FindFirstChild("head", true)
+    if head and head:IsA("BasePart") then return head end
+
+    local hitbox = model:FindFirstChild("BossDamageHitbox", true) or model:FindFirstChild("Hitbox", true)
+    if hitbox and hitbox:IsA("BasePart") then return hitbox end
+
+    if model.PrimaryPart then return model.PrimaryPart end
+    return model:FindFirstChildWhichIsA("BasePart", true)
+end
+
+-- Get health
+local function getHealth(model)
+    local hp, maxhp = 0, 0
     pcall(function()
         local stats = model:FindFirstChild("stats") or model:FindFirstChild("Stats")
         if stats then
             local h = stats:FindFirstChild("Health") or stats:FindFirstChild("health")
             local mh = stats:FindFirstChild("MaxHealth") or stats:FindFirstChild("maxHealth")
-            if h then health = h.Value end
-            if mh then maxHealth = mh.Value end
-        else
-            local h = model:FindFirstChild("Health", true)
-            local mh = model:FindFirstChild("MaxHealth", true)
-            if h and (h:IsA("NumberValue") or h:IsA("IntValue")) then health = h.Value end
-            if mh and (mh:IsA("NumberValue") or mh:IsA("IntValue")) then maxHealth = mh.Value end
+            if h then hp = h.Value end
+            if mh then maxhp = mh.Value end
         end
     end)
-    return health, maxHealth
+    return hp, maxhp
 end
 
-local function getBossHead(model)
-    local head = model:FindFirstChild("Head", true) or model:FindFirstChild("head", true)
-    if head and head:IsA("BasePart") then return head end
-    
-    local hitbox = model:FindFirstChild("BossDamageHitbox", true) or model:FindFirstChild("Hitbox", true)
-    if hitbox and hitbox:IsA("BasePart") then return hitbox end
-    
-    if model.PrimaryPart then return model.PrimaryPart end
-    return model:FindFirstChildWhichIsA("BasePart", true)
-end
+-- Auto Kill Switch
+Christmas:AddSwitch("Auto Kill Boss", function(state)
+    autoKillActive = state
 
--- Auto Kill Boss (Asıl düzeltilen kısım)
-Christmas:AddSwitch("⚔️ Auto Kill Boss", function(state)
-    autoKillChristmasBoss = state
-    
-    if christmasBossConnection then
-        christmasBossConnection:Disconnect()
-        christmasBossConnection = nil
+    if killConnection then
+        killConnection:Disconnect()
+        killConnection = nil
     end
-    
+
     if not state then
         statusLabel.Text = "Status: Stopped"
-        statusLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+        statusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
         return
     end
-    
-    if not selectedChristmasBoss then
-        statusLabel.Text = "Status: Lütfen önce boss seç!"
+
+    if not selectedBoss then
+        statusLabel.Text = "Status: Select a boss first!"
         statusLabel.TextColor3 = Color3.fromRGB(255, 150, 50)
         return
     end
-    
-    statusLabel.Text = "Status: Boss aranıyor..."
+
+    statusLabel.Text = "Status: Searching..."
     statusLabel.TextColor3 = Color3.fromRGB(100, 200, 255)
-    
-    christmasBossConnection = RunService.Heartbeat:Connect(function()
-        if not autoKillChristmasBoss then return end
-        
-        local character = LocalPlayer.Character
-        if not character then return end
-        
-        local root = character:FindFirstChild("HumanoidRootPart")
-        local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+    killConnection = RunService.Heartbeat:Connect(function()
+        if not autoKillActive then return end
+
+        local char = LocalPlayer.Character
+        if not char then return end
+
+        local root = char:FindFirstChild("HumanoidRootPart")
+        local humanoid = char:FindFirstChildOfClass("Humanoid")
         if not root or not humanoid or humanoid.Health <= 0 then return end
-        
-        local bossModel = findChristmasBoss(selectedChristmasBoss)
-        if not bossModel then
-            statusLabel.Text = "Status: Boss bulunamadı..."
-            bossHealthLabel.Text = "Health: 0 / 0"
+
+        local boss = findBoss(selectedBoss)
+        if not boss then
+            statusLabel.Text = "Status: Boss not found..."
+            healthLabel.Text = "Health: 0 / 0"
             return
         end
-        
-        local head = getBossHead(bossModel)
+
+        local head = getHead(boss)
         if not head then return end
-        
-        -- Can güncelle
-        local health, maxHealth = getBossHealth(bossModel)
-        bossHealthLabel.Text = "Health: " .. formatNumber(health) .. " / " .. formatNumber(maxHealth)
-        
-        -- Hasar hesabı
-        if lastBossHealth and health < lastBossHealth then
-            totalDamageDealt = totalDamageDealt + (lastBossHealth - health)
-            damageLabel.Text = "Your Damage: " .. formatNumber(totalDamageDealt)
+
+        -- Update health
+        local hp, maxhp = getHealth(boss)
+        healthLabel.Text = "Health: " .. formatNum(hp) .. " / " .. formatNum(maxhp)
+
+        -- Damage tracking
+        if lastHealth and hp < lastHealth then
+            totalDamage = totalDamage + (lastHealth - hp)
+            damageLabel.Text = "Your Damage: " .. formatNum(totalDamage)
         end
-        lastBossHealth = health
-        
-        if health <= 0 then
-            statusLabel.Text = "Status: Boss Öldü!"
+        lastHealth = hp
+
+        if hp <= 0 then
+            statusLabel.Text = "Status: Boss Defeated!"
             statusLabel.TextColor3 = Color3.fromRGB(100, 255, 100)
             return
         end
-        
-        statusLabel.Text = "Status: Saldırıyor → " .. selectedChristmasBoss
+
+        statusLabel.Text = "Status: Attacking " .. selectedBoss
         statusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
-        
-        -- === BURASI ÖNEMLİ: Boss kafasına ışınlan + takip et ===
-        local targetCFrame = CFrame.new(head.Position + Vector3.new(0, 4, 0), head.Position)
-        root.CFrame = targetCFrame
+
+        -- ================================
+        -- TELEPORT TO HEAD + FOLLOW
+        -- ================================
+        root.CFrame = CFrame.new(head.Position + Vector3.new(0, 3.5, 0), head.Position)
         root.AssemblyLinearVelocity = Vector3.zero
         root.AssemblyAngularVelocity = Vector3.zero
-        
-        -- Punch tool hazırla
-        local punch = character:FindFirstChild("Punch") or LocalPlayer.Backpack:FindFirstChild("Punch")
+
+        -- Equip Punch
+        local punch = char:FindFirstChild("Punch") or LocalPlayer.Backpack:FindFirstChild("Punch")
         if punch then
-            if punch.Parent ~= character then
+            if punch.Parent ~= char then
                 pcall(function() humanoid:EquipTool(punch) end)
             end
             if punch:FindFirstChild("attackTime") then
                 punch.attackTime.Value = 0
             end
         end
-        
-        -- Ellerle dokun
-        local leftHand = character:FindFirstChild("LeftHand")
-        local rightHand = character:FindFirstChild("RightHand")
-        
+
+        -- Touch interest
+        local left = char:FindFirstChild("LeftHand")
+        local right = char:FindFirstChild("RightHand")
+
         pcall(function()
-            if leftHand then
-                firetouchinterest(head, leftHand, 0)
-                firetouchinterest(head, leftHand, 1)
+            if left then
+                firetouchinterest(head, left, 0)
+                firetouchinterest(head, left, 1)
             end
-            if rightHand then
-                firetouchinterest(head, rightHand, 0)
-                firetouchinterest(head, rightHand, 1)
+            if right then
+                firetouchinterest(head, right, 0)
+                firetouchinterest(head, right, 1)
             end
         end)
-        
-        -- Yumruk at
+
+        -- Fire punches
         pcall(function()
             LocalPlayer.muscleEvent:FireServer("punch", "leftHand")
             LocalPlayer.muscleEvent:FireServer("punch", "rightHand")
@@ -2161,20 +2158,15 @@ Christmas:AddSwitch("⚔️ Auto Kill Boss", function(state)
     end)
 end)
 
-Christmas:AddButton("🔄 Hasar Sıfırla", function()
-    totalDamageDealt = 0
-    lastBossHealth = nil
+Christmas:AddButton("Reset Damage", function()
+    totalDamage = 0
+    lastHealth = nil
     damageLabel.Text = "Your Damage: 0"
-    game:GetService("StarterGui"):SetCore("SendNotification", {
-        Title = "Christmas Tab",
-        Text = "Hasar sayacı sıfırlandı!",
-        Duration = 2
-    })
 end)
 
 Christmas:AddLabel("─────────────────────────")
-Christmas:AddLabel("💡 Boss spawn olunca Auto Kill'i aç")
-Christmas:AddLabel("🎄 Merry Christmas!")
+Christmas:AddLabel("Tip: Select boss → Enable Auto Kill")
+Christmas:AddLabel("Merry Christmas!")
 
 -- ============================================
 -- PETS TAB

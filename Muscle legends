@@ -1523,8 +1523,7 @@ end)
 -- ============================================
 -- BOSS TAB
 -- ============================================
-local Boss = window:AddTab("Boss")
-
+local boss = window:AddTab("Boss")
 Boss:AddLabel("👹 Boss Farming:")
 Boss.StatusLabel = Boss:AddLabel("Status: Waiting for Boss")
 Boss.BossLabel = Boss:AddLabel("Boss: None")
@@ -1546,13 +1545,13 @@ Boss.Data = {
     DodgeStomps = false
 }
 
-local function formatNumber(num)
-    if num >= 1e18 then return string.format("%.2fQi", num / 1e18) end
-    if num >= 1e15 then return string.format("%.2fQa", num / 1e15) end
-    if num >= 1e12 then return string.format("%.2fT", num / 1e12) end
-    if num >= 1e9 then return string.format("%.2fB", num / 1e9) end
-    if num >= 1e6 then return string.format("%.2fM", num / 1e6) end
-    if num >= 1e3 then return string.format("%.2fK", num / 1e3) end
+local function formatNumberBoss(num)
+    if num >= 1e18 then return string.format("%.2fQi", num/1e18) end
+    if num >= 1e15 then return string.format("%.2fQa", num/1e15) end
+    if num >= 1e12 then return string.format("%.2fT", num/1e12) end
+    if num >= 1e9 then return string.format("%.2fB", num/1e9) end
+    if num >= 1e6 then return string.format("%.2fM", num/1e6) end
+    if num >= 1e3 then return string.format("%.2fK", num/1e3) end
     return string.format("%.0f", num)
 end
 
@@ -1660,7 +1659,7 @@ local function attackBoss(model, health, maxHealth, hitbox)
         end)
     end
     Boss.BossLabel.Text = "Boss: " .. (workspace:GetAttribute("BossDisplayName") or model.Name)
-    Boss.HealthLabel.Text = "Health: " .. formatNumber(health and health.Value or 0) .. " / " .. formatNumber(maxHealth and maxHealth.Value or 0)
+    Boss.HealthLabel.Text = "Health: " .. formatNumberBoss(health and health.Value or 0) .. " / " .. formatNumberBoss(maxHealth and maxHealth.Value or 0)
 end
 
 local function collectChest(generation)
@@ -1708,7 +1707,7 @@ task.spawn(function()
             local model, health, maxHealth, hitbox = findActiveBoss()
             if model then
                 Boss.BossLabel.Text = "Boss: " .. (workspace:GetAttribute("BossDisplayName") or model.Name)
-                Boss.HealthLabel.Text = "Health: " .. formatNumber(health and health.Value or 0) .. " / " .. formatNumber(maxHealth and maxHealth.Value or 0)
+                Boss.HealthLabel.Text = "Health: " .. formatNumberBoss(health and health.Value or 0) .. " / " .. formatNumberBoss(maxHealth and maxHealth.Value or 0)
                 Boss.NextBossLabel.Text = "Next Boss: Current boss active"
             else
                 Boss.BossLabel.Text = "Boss: None"
@@ -1716,7 +1715,7 @@ task.spawn(function()
                 local nextTime = workspace:GetAttribute("BossSpawnNextTime")
                 if typeof(nextTime) == "number" then
                     local countdown = math.max(0, math.floor(nextTime - workspace:GetServerTimeNow()))
-                    Boss.NextBossLabel.Text = string.format("Next Boss: %dh %dmin %ds", math.floor(countdown / 3600), math.floor((countdown % 3600) / 60), countdown % 60)
+                    Boss.NextBossLabel.Text = string.format("Next Boss: %dh %dmin %ds", math.floor(countdown/3600), math.floor((countdown%3600)/60), countdown%60)
                 else
                     Boss.NextBossLabel.Text = "Next Boss: N/A"
                 end
